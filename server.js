@@ -125,7 +125,7 @@ async function fetchLiveResults(q, type, country) {
   if(!results) {
     try {
       const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
-      const enhancedQuery = type === "org" ? q+" policy analysis organisation research institute" : q;
+      const enhancedQuery = type === "org" ? q+" (policy analysis OR research organisation OR research institute)" : q;
       results = await fetchBingHtml(enhancedQuery+categoryQuery); engine = "Bing Search";
     } catch(error) { throw error; }
   }
@@ -318,7 +318,9 @@ const server = http.createServer(async (request, response) => {
         if (type !== "all" && type !== "gov" && category !== type) return [];
         if (type === "gov" && category !== "gov") return [];
         if (country && type === "gov" && !hostMatches(host, countries[country] || [])) return [];
-        if (domains.length && type !== "all" && type !== "gov" && !hostMatches(host, domains) && category !== type) return [];
+        if (type === "news" && !hostMatches(host, news)) return [];
+        if (type === "org" && !hostMatches(host, organisations)) return [];
+        if (domains.length && type !== "all" && type !== "gov" && type !== "news" && type !== "org" && !hostMatches(host, domains) && category !== type) return [];
         return [{title:result.title || host, url:result.url, snippet:result.content || "", host, type:category}];
       }).slice(0, 20);
       if(results.length) {
