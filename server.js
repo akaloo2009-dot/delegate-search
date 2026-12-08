@@ -11,9 +11,10 @@ async function discoverPublicSearxng() {
     const response = await fetch("https://searx.space/data/instances.json", {headers:{"Accept":"application/json","User-Agent":"Delegate-Search/1.0"}});
     if(!response.ok) return [];
     const data = await response.json();
-    return Object.entries(data).filter(([url, status]) =>
-      /^https:\/\//.test(url) && status && status.network_type === "normal"
-    ).sort(([,a],[,b]) => (a.timing?.search?.p50 || 9999) - (b.timing?.search?.p50 || 9999)).map(([url]) => url).slice(0,8);
+    const instances = data.instances || data;
+    return Object.entries(instances).filter(([url, status]) =>
+      /^https:\/\//.test(url) && status && status.network_type !== "tor"
+    ).sort(([,a],[,b]) => (a.timing?.search?.p50 || 9999) - (b.timing?.search?.p50 || 9999)).map(([url]) => url).slice(0,12);
   } catch(_) {
     return [];
   }
