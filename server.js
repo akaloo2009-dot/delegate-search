@@ -373,7 +373,6 @@ const server = http.createServer(async (request, response) => {
         if (type === "gov" && category !== "gov") return [];
         if (country && type === "gov" && !hostMatches(host, countries[country] || [])) return [];
         if (type === "news" && !hostMatches(host, news)) return [];
-        if (type === "org" && !hostMatches(host, organisations)) return [];
         if (domains.length && type !== "all" && type !== "gov" && type !== "news" && type !== "org" && !hostMatches(host, domains) && category !== type) return [];
         return [{title:result.title || host, url:result.url, snippet:result.content || "", host, type:category}];
       }).slice(0, 20);
