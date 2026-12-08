@@ -248,31 +248,41 @@ async function liveSearch(q){
     if(!response.ok) throw new Error(data.detail || data.error || "Live search unavailable");
     renderLiveResults(data.results || []);
   } catch(error) {
-    $("liveSearchSlot").innerHTML = '<div class="notice">SearXNG is unavailable. Start the server with Docker Compose, then try again.<br><small>'+esc(error.message)+'</small></div>';
+    $("liveSearchSlot").innerHTML = '<section class="live-unavailable"><div class="live-status-icon" aria-hidden="true">!</div><div><h2>Live sources are temporarily unavailable</h2><p>Your verified curated results are still shown below. Retry when the search service is running.</p><button class="live-retry" data-retry-live>Try live search again</button></div></section>';
   }
 }
 
 function buildLiveOverview(items, query){
   const top = items.slice(0,5);
   if(!top.length) return "";
-  const points = top.map((i,n) => {
+
+  const statements = top.map((i,n) => {
     let point = (i.snippet || i.title || "").replace(/\s+/g," ").trim();
-    if(point.length > 220) point = point.slice(0,217).replace(/\s+\S*$/,"")+"…";
-    return '<li>'+esc(point)+' <button class="cref" data-open-url="'+esc(i.url)+'" aria-label="Open source '+(n+1)+': '+esc(i.title)+'">'+(n+1)+'</button></li>';
+    point = point.replace(/^(?:[A-Za-z]+ - )/, "");
+    if(point.length > 180) point = point.slice(0,177).replace(/\s+\S*$/,"")+"…";
+    return '<li><span>'+esc(point)+'</span> <button class="answer-cite" data-open-url="'+esc(i.url)+'" aria-label="Open source '+(n+1)+' in a new tab">['+(n+1)+']</button></li>';
   });
-  const sources = top.map(i => i.host).filter((host,n,all) => all.indexOf(host)===n).length;
-  return '<section class="overview live-overview"><h2>Overview for “'+esc(query)+'”</h2>'+ 
-    '<p class="ov-sub">Source-grounded summary from '+top.length+' exact pages across '+sources+' verified source'+(sources===1?'':'s')+'.</p>'+ 
-    '<ul>'+points.join("")+'</ul>'+ 
-    '<p class="ov-note">The overview is assembled from search snippets. It does not invent facts or add uncited context. Open a numbered citation to verify the exact source page.</p></section>';
+
+  const sources = top.map(i => i.host).filter((host,n,all) => all.indexOf(host)===n);
+  const sourceCards = top.map((i,n) =>
+    '<button class="answer-source" data-open-url="'+esc(i.url)+'" aria-label="Open '+esc(i.title)+'"><span class="source-num">'+(n+1)+'</span><span><strong>'+esc(i.title)+'</strong><small>'+esc(i.host)+'</small></span><span class="source-arrow" aria-hidden="true">↗</span></button>'
+  ).join("");
+
+  return '<section class="answer-overview" aria-labelledby="answer-title">'+
+    '<div class="answer-heading"><div><span class="answer-label">AI OVERVIEW</span><h2 id="answer-title">Answer for “'+esc(query)+'”</h2></div><span class="answer-count">'+top.length+' sources</span></div>'+ 
+    '<div class="answer-body"><p class="answer-intro">Based on the most relevant verified pages:</p><ol class="answer-points">'+statements.join("")+'</ol></div>'+ 
+    '<div class="source-divider"><span>Sources backing this answer</span><span>'+sources.length+' verified website'+(sources.length===1?'':'s')+'</span></div>'+ 
+    '<div class="answer-sources">'+sourceCards+'</div>'+ 
+    '<p class="answer-disclaimer">This overview uses only search snippets from verified websites. It is extractive, not a fact checker, and the linked pages should be read for full context.</p>'+ 
+  '</section>';
 }
 
 function renderLiveResults(items){
   if(!items.length){
-    $("liveSearchSlot").innerHTML = '<div class="empty">No live verified SearXNG results for this search.</div>'; 
+    $("liveSearchSlot").innerHTML = '<section class="live-unavailable"><div class="live-status-icon" aria-hidden="true">0</div><div><h2>No additional live sources found</h2><p>The curated verified results below are still available for this topic.</p><button class="live-retry" data-retry-live>Try live search again</button></div></section>'; 
     return;
   }
-  $("liveSearchSlot").innerHTML = buildLiveOverview(items, lastQuery)+'<h2 class="sec-title" style="margin-top:28px">Live SearXNG results</h2>'+items.map((i,n) => {
+  $("liveSearchSlot").innerHTML = buildLiveOverview(items, lastQuery)+'<div class="live-results-heading"><h2>Verified search results</h2><span>'+items.length+' pages</span></div>'+items.map((i,n) => {
     const t = TYPES[i.type];
     return '<article class="result" id="live-r'+(n+1)+'"><div class="meta"><span class="num">'+(n+1)+'</span><span class="badge '+t.cls+'">'+t.label+'</span><span>'+esc(i.host)+'</span></div>'+ 
       '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3><p>'+esc(i.snippet)+'</p>'+ 
@@ -380,6 +390,8 @@ const refresh = () => { if(lastQuery) search(lastQuery); };
 
 /* Delegated clicks: topic tiles, related searches, help, source numbers */
 document.addEventListener("click", e => {
+  const retryLive = e.target.closest("[data-retry-live]");
+  if(retryLive){ liveSearch(lastQuery); return; }
   const sourceLink = e.target.closest("[data-open-url]");
   if(sourceLink){ window.open(sourceLink.dataset.openUrl, "_blank", "noopener"); return; }
   const liveSave = e.target.closest("[data-live-save]");
