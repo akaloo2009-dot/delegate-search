@@ -352,8 +352,17 @@ const server = http.createServer(async (request, response) => {
         });
 
         const sections=[];
-        const overall=chosen.slice(0,3);
-        sections.push("Overall: "+(overall.length ? overall.map(item=>item.text+' ['+item.n+']').join(" ") : "Not verified in these sources."));
+        const overall=chosen.slice(0,5);
+        if(overall.length){
+          const first=overall[0], second=overall[1], third=overall[2], fourth=overall[3];
+          let overallText=first.text+' ['+first.n+']';
+          if(second) overallText+=' The available sources also indicate that '+second.text.charAt(0).toLowerCase()+second.text.slice(1)+' ['+second.n+']';
+          if(third) overallText+=' In addition, '+third.text.charAt(0).toLowerCase()+third.text.slice(1)+' ['+third.n+']';
+          if(fourth) overallText+=' Taken together, these findings provide the broader context for committee discussions, although the exact scope and official wording should be checked on the linked pages. ['+fourth.n+']';
+          sections.push("Overall: "+overallText);
+        } else {
+          sections.push("Overall: Not verified in these sources.");
+        }
 
         const countrySources = country ? sources.map((source,index)=>({source,index})).filter(item=>{const host=(item.source.host||"").toLowerCase();const title=(item.source.title||"").toLowerCase();return host && (hostMatches(host,countries[country]||[])||title.toLowerCase().includes(country.toLowerCase()));}) : [];
         const countryItems = countrySources.map(item=>chosen.find(evidence=>evidence.n===item.index+1)).filter(Boolean);
