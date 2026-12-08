@@ -340,7 +340,22 @@ function renderLiveResults(items){
     const output = $("liveAnswerText");
     if(!output) return;
     const cleanAnswer = String(answer||"").replace(/\*\*|\*/g,"").replace(/^#{1,6}\s*/gm,"").replace(/^[-•]\s+/gm,"").replace(/\n{3,}/g,"\n\n");
-    const paragraphs = cleanAnswer.split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,(match,n)=>{const index=Number(n)-1;const source=items[index];return source?' <button class="answer-cite" data-open-url="'+esc(source.url)+'" aria-label="Open cited source '+n+'">['+n+']</button>':' '+match;})+'</p>').join("");
+    const sections=["Overall","Selected country viewpoint","Country statistics","Country solutions","Country problems","Supporting quotations"];
+    let rendered="";
+    let remaining=cleanAnswer;
+    for(let i=0;i<sections.length;i++){
+      const label=sections[i];
+      const match=new RegExp("(?:^|\\n)"+label+"\\s*:?\\s*\\n?","i").exec(remaining);
+      if(match){
+        const start=match.index+match[0].length;
+        const tail=remaining.slice(start);
+        const next=sections.slice(i+1).map(nextLabel=>new RegExp("(?:^|\\n)"+nextLabel+"\\s*:?","i")).map(regex=>tail.search(regex)).filter(pos=>pos>=0).sort((a,b)=>a-b)[0];
+        const body=tail.slice(0,next===undefined?tail.length:next).trim();
+        remaining=tail.slice(next===undefined?tail.length:next).trim();
+        rendered+='<section class="answer-section"><h3>'+esc(label)+'</h3><p>'+esc(body||"Not verified in these sources.").replace(/\[(\d+)\]/g,(match,n)=>{const index=Number(n)-1;const source=items[index];return source?' <button class="answer-cite" data-open-url="'+esc(source.url)+'" aria-label="Open cited source '+n+'">['+n+']</button>':' '+match;})+'</p></section>';
+      }
+    }
+    const paragraphs = rendered || cleanAnswer.split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,(match,n)=>{const index=Number(n)-1;const source=items[index];return source?' <button class="answer-cite" data-open-url="'+esc(source.url)+'" aria-label="Open cited source '+n+'">['+n+']</button>':' '+match;})+'</p>').join("");
     output.innerHTML=paragraphs||'<p>There was not enough verified text to compose a useful answer. Open the linked sources below for full context.</p>';
   }).catch(()=>{
     const output=$("liveAnswerText");
@@ -457,7 +472,7 @@ document.addEventListener("submit", e => {
   output.innerHTML='<div class="answer-loading" role="status"><span class="loader" aria-hidden="true"></span><div><b>Preparing the follow-up</b><small>Using the same verified sources.</small></div></div><p class="ai-warning">AI-generated responses can contain errors. Verify important claims.</p>';
   fetch("/api/answer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,country:$('country').value,sources:liveAnswerSources})}).then(r=>r.json()).then(data=>{
     if(data.error) throw new Error(data.error);
-    const cleanAnswer = String(data.answer||"").replace(/\*\*|\*/g,"").replace(/^#{1,6}\s*/gm,"").replace(/^[-•]\s+/gm,"").replace(/\n{3,}/g,"\n\n");
+    const cleanAnswer = String(data.answer||"").replace(/\*\*|\*/g,"").replace(/^#{1,6}\s*/gm,"").replace(/^[-•]\s+/gm,"").replace(/\n{3,}/g,"\n\n").replace(/not applicable|not needed/gi,"Not verified in these sources");
     const paragraphs = cleanAnswer.split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,' <button class="answer-cite" data-followup-cite="$1">[$1]</button>')+'</p>').join("");
     output.innerHTML='<div class="followup-heading"><b>Follow-up</b><span>Based on the same sources</span></div>'+paragraphs;
   }).catch(()=>{ output.innerHTML='<p class="followup-loading">The follow-up service could not prepare an answer. The supporting sources remain available above.</p>'; });
