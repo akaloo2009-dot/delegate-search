@@ -164,6 +164,7 @@ async function fetchOpenAlexOrganisations(q) {
 }
 
 const liveCache = new Map();
+const answerCache = new Map();
 
 async function fetchLiveResults(q, type, country) {
   const key = JSON.stringify([q,type,country]);
@@ -323,6 +324,12 @@ const server = http.createServer(async (request, response) => {
           }
         }
 
+        const cacheKey=JSON.stringify([question,country,sources.map(source=>source.url)]);
+        const cachedAnswer=answerCache.get(cacheKey);
+        if(cachedAnswer && Date.now()-cachedAnswer.time<10*60*1000) {
+          return sendJson(response,200,{answer:cachedAnswer.answer,evidenceMode:"Source-grounded summary"});
+        }
+
         const stop = new Set(["the","a","an","and","or","for","from","that","with","about","what","which","this","how","does","would","could","should","they","have","been","were"]);
         const terms = question.toLowerCase().replace(/[^a-z0-9]+/g," ").split(/\s+/).filter(word=>word.length>3&&!stop.has(word));
         const cleanSentences = [];
@@ -398,7 +405,10 @@ const server = http.createServer(async (request, response) => {
         const generalQuote=chosen[0];
         const countryQuote=countryItems[0];
         sections.push("Supporting quotations: "+(generalQuote ? "General evidence: "+generalQuote.text+' ['+generalQuote.n+']' : "General evidence: Not verified in these sources.")+(country ? (countryQuote ? " Country official position: "+countryQuote.text+' ['+countryQuote.n+']' : " Country official position: Not verified in these sources.") : ""));
-        sendJson(response,200,{answer:sections.join("\n\n"),evidenceMode:"Source-grounded summary"});
+        const detailedAnswer=sections.join("\n\n");
+        answerCache.set(cacheKey,{time:Date.now(),answer:detailedAnswer});
+        if(answerCache.size>200) answerCache.delete(answerCache.keys().next().value);
+        sendJson(response,200,{answer:detailedAnswer,evidenceMode:"Source-grounded summary"});
       } catch(error) {
         sendJson(response,502,{error:"Could not compose an answer",detail:error.message});
       }
