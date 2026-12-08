@@ -133,7 +133,8 @@ async function fetchLiveResults(q, type, country) {
     ? "(site:.gov OR site:.gov.uk OR site:.gov.au OR site:.gc.ca OR site:.gouv.fr OR site:.gov.in OR site:.gov.cn OR site:.go.jp)"
     : domains.length ? "("+domains.map(domain => "site:"+domain).join(" OR ")+")" : "";
   const countryRestriction = country && countries[country] ? " ("+countries[country].map(domain=>"site:"+domain).join(" OR ")+")" : "";
-  const providerQuery = [q,restrictions,countryRestriction].filter(Boolean).join(" ");
+  const countryText = country ? " "+country : "";
+  const providerQuery = [q,countryText,restrictions,countryRestriction].filter(Boolean).join(" ");
 
   let results = null, engine = "SearXNG";
   if(type === "org") {
@@ -171,7 +172,8 @@ const countries = {
   "China":["gov.cn","fmprc.gov.cn","mfa.gov.cn"], "Russia":["mid.ru","kremlin.ru","government.ru"],
   "France":["gouv.fr","diplomatie.gouv.fr"], "Germany":["bundesregierung.de","auswaertiges-amt.de"],
   "Japan":["go.jp","mofa.go.jp"], "Brazil":["gov.br"], "Australia":["gov.au","dfat.gov.au"],
-  "Canada":["gc.ca","canada.ca"], "Malaysia":["gov.my","kln.gov.my"], "Indonesia":["go.id","kemlu.go.id"]
+  "Canada":["gc.ca","canada.ca"], "Malaysia":["gov.my","kln.gov.my"], "Indonesia":["go.id","kemlu.go.id"],
+  "Israel":["gov.il","mfa.gov.il","idf.il","gisha.org"], "Iran":["gov.ir","mfa.gov.ir","president.ir"]
 };
 
 function hostMatches(host, domains) {
@@ -366,7 +368,7 @@ const server = http.createServer(async (request, response) => {
         const category = result.type || classify(host);
         if (!category) return [];
         const searchable = ((result.title || "")+" "+(result.content || "")+" "+host).toLowerCase();
-        if (type !== "org" && terms.length && !terms.some(term => searchable.includes(term))) return [];
+        if (type !== "org" && terms.length && terms.filter(term => searchable.includes(term)).length < Math.ceil(terms.length*0.5)) return [];
         if (type !== "all" && type !== "gov" && category !== type) return [];
         if (type === "gov" && category !== "gov") return [];
         if (country && type === "gov" && !hostMatches(host, countries[country] || [])) return [];
