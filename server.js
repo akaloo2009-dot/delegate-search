@@ -75,6 +75,23 @@ async function fetchBingHtml(q) {
   return items;
 }
 
+async function fetchBingNewsRss(q) {
+  const url="https://www.bing.com/news/search?q="+encodeURIComponent(q)+"&format=rss";
+  const response=await fetch(url,{headers:{"Accept":"application/rss+xml,application/xml;q=0.9,text/xml;q=0.8,*/*;q=0.7","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36","Accept-Language":"en-US,en;q=0.9"},signal:AbortSignal.timeout(15000)});
+  if(!response.ok) throw new Error("Bing News returned "+response.status);
+  const xml=await response.text();
+  const items=[];
+  for(const block of xml.match(/<item>[\s\S]*?<\/item>/gi||[])) {
+    const get=tag=>{const match=block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)<\\/"+tag+">","i"));return match?decodeXml(match[1]):""};
+    const title=get("title");
+    const link=get("link");
+    const snippet=get("description");
+    if(title&&link&&/^https?:\/\//.test(link)) items.push({title,url:link,content:snippet});
+  }
+  if(!items.length) throw new Error("Bing News returned no usable items");
+  return items;
+}
+
 async function fetchGoogleHtml(q) {
   const url = "https://www.google.com/search?hl=en&num=20&q="+encodeURIComponent(q);
   const response = await fetch(url,{headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml","Accept-Language":"en-US,en;q=0.9"},signal:AbortSignal.timeout(15000)});
@@ -137,6 +154,9 @@ async function fetchLiveResults(q, type, country) {
   const providerQuery = [q,countryText,restrictions,countryRestriction].filter(Boolean).join(" ");
 
   let results = null, engine = "SearXNG";
+  if(type === "news") {
+    try { results = await fetchBingNewsRss(q); engine = "Bing News RSS"; } catch(_) {}
+  }
   if(type === "org") {
     try { const openAlexResults = await fetchOpenAlexOrganisations(q); if(openAlexResults.length) { results = openAlexResults; engine = "OpenAlex Organisations"; } } catch(_) {}
   }
