@@ -106,6 +106,34 @@ async function fetchBingHtml(q) {
   return items;
 }
 
+async function fetchGoogleHtml(q) {
+  const url = "https://www.google.com/search?hl=en&num=20&q="+encodeURIComponent(q);
+  const response = await fetch(url,{headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml","Accept-Language":"en-US,en;q=0.9"},signal:AbortSignal.timeout(15000)});
+  if(!response.ok) throw new Error("Google HTML returned "+response.status);
+  const html = await response.text();
+  const items=[];
+  const linkPattern=/<a[^>]+href="(?:\/url\?q=|)(https?:[^"&]+|\/url\?q=[^"]+)"[^>]*>(?:<h3[^>]*>)?([\s\S]{3,240}?)(?:<\/h3>)?<\/a>/gi;
+  for(const match of html.matchAll(linkPattern)) {
+    let link = decodeXml(match[1]).replace(/&amp;/g,"&");
+    if(link.startsWith("/url?q=")) {
+      try { link=new URL(link,"https://www.google.com").searchParams.get("q")||link; } catch(_) {}
+    }
+    if(!/^https?:\/\//.test(link)) continue;
+    const title=decodeXml(match[2].replace(/<[^>]+>/g," ")).replace(/\s+/g," ").trim();
+    if(!title) continue;
+    items.push({title,url:link,content:""});
+  }
+  const blockPattern=/<div class="[^"]*(?:MjjYud|BNeawe|WZtj3d)[^"]*"[\s\S]*?<a[^>]+href="([^"]+)"[^>]*>[\s\S]*?<h3[^>]*>([\s\S]*?)<\/h3>/gi;
+  for(const match of html.matchAll(blockPattern)) {
+    let link=decodeXml(match[1]).replace(/&amp;/g,"&");
+    if(!/^https?:\/\//.test(link)) continue;
+    const title=decodeXml(match[2].replace(/<[^>]+>/g," ")).replace(/\s+/g," ").trim();
+    if(title&&!items.some(item=>item.url===link)) items.push({title,url:link,content:""});
+  }
+  if(!items.length) throw new Error("Google HTML returned no usable organic items");
+  return items;
+}
+
 const liveCache = new Map();
 
 async function fetchLiveResults(q, type, country) {
@@ -122,6 +150,11 @@ async function fetchLiveResults(q, type, country) {
 
   let results = null, engine = "SearXNG";
   try { results = await fetchSearxng(providerQuery); } catch(_) {}
+  if(!results) {
+    try {
+      results = await fetchGoogleHtml(type === "org" ? q+" policy analysis research institute organisation" : q+categoryQuery); engine = "Google Search";
+    } catch(_) {}
+  }
   if(!results) {
     try {
       const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
