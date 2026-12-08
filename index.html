@@ -287,6 +287,13 @@ function cleanOverviewText(text){
 
 let liveAnswerSources = [];
 
+async function composeLiveOverview(items, query){
+  const response = await fetch("/api/answer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:query,sources:items.slice(0,6)})});
+  const data = await response.json();
+  if(!response.ok) throw new Error(data.error||"Answer unavailable");
+  return data.answer;
+}
+
 function buildLiveOverview(items, query){
   const top = items.slice(0,4);
   if(!top.length) return "";
@@ -300,17 +307,9 @@ function buildLiveOverview(items, query){
     return {...i,n:n+1,text};
   }).filter(i => i.text);
 
-  const cite = i => ' <button class="answer-cite" data-open-url="'+esc(i.url)+'" aria-label="Open source '+i.n+' in a new tab">['+i.n+']</button>';
-  const first = excerpts[0];
-  const second = excerpts[1];
-  const third = excerpts[2];
-  const mainText = first ? esc(first.text) : "The verified sources do not provide enough evidence for a direct answer.";
-  const supportingText = second ? esc(second.text) : "Additional official or independent context should be checked before presenting a position.";
-  const diplomaticText = third ? esc(third.text) : "For committee use, separate the source's position from independent facts and identify the source organisation and date.";
-
-  const summaryParagraph = '<p>'+mainText+cite(first || {})+' '+(excerpts.length>1 ? 'This is the clearest finding supported by the highest-ranked verified page.' : '')+'</p>';
-  const contextParagraph = '<p>'+supportingText+cite(second || {})+' '+(third ? 'A further verification point is: '+diplomaticText+cite(third) : 'Before using the claim in a speech or position paper, open the cited page and confirm the date, scope and exact wording.')+'</p>';
-  const committeeParagraph = '<p><b>For committee use:</b> Present the finding as a summary of these verified sources, identify whether a statement reflects an official position or an independent assessment, and use the underlying pages for exact figures and quotations.</p>';
+  const summaryParagraph = '<p class="answer-loading">Preparing a detailed answer from the verified sources…</p>';
+  const contextParagraph = "";
+  const committeeParagraph = "";
   const uniqueHosts = excerpts.map(i => i.host).filter((host,n,all)=>all.indexOf(host)===n);
   const sources = excerpts.map(i =>
     '<button class="answer-source" data-open-url="'+esc(i.url)+'" aria-label="Open '+esc(i.title)+'"><span class="source-num">'+i.n+'</span><span><strong>'+esc(i.title)+'</strong><small>'+esc(i.host)+'</small></span><span class="source-arrow" aria-hidden="true">↗</span></button>'
@@ -318,7 +317,7 @@ function buildLiveOverview(items, query){
 
   return '<section class="answer-overview" aria-labelledby="answer-title">'+
     '<div class="answer-heading"><div><h2 id="answer-title">Answer: '+esc(query)+'</h2></div><span class="answer-count">'+excerpts.length+' sources</span></div>'+ 
-    '<div class="answer-body"><div class="answer-prose">'+summaryParagraph+contextParagraph+committeeParagraph+'</div></div>'+ 
+    '<div class="answer-body"><div class="answer-prose" id="liveAnswerText">'+summaryParagraph+contextParagraph+committeeParagraph+'</div></div>'+ 
     '<div class="source-divider"><span>Supporting sources</span><span>'+uniqueHosts.length+' verified website'+(uniqueHosts.length===1?'':'s')+'</span></div>'+ 
     '<div class="answer-sources">'+sources+'</div>'+ 
     '<form class="answer-followup" id="answerFollowup"><label for="followupQuestion">Ask a follow-up</label><div><input id="followupQuestion" type="text" placeholder="Ask about the evidence, a country position or a possible delegate response" autocomplete="off"><button type="submit">Ask</button></div></form>'+ 
@@ -337,7 +336,18 @@ function renderLiveResults(items){
     return '<article class="result" id="live-r'+(n+1)+'"><div class="meta"><span class="num">'+(n+1)+'</span><span class="badge '+t.cls+'">'+t.label+'</span><span>'+esc(i.host)+'</span></div>'+ 
       '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3><p>'+esc(i.snippet)+'</p>'+ 
       '<div class="actions"><button data-live-save="'+esc(i.url)+'" data-live-title="'+esc(i.title)+'" data-live-host="'+esc(i.host)+'">☆ Save</button><button data-live-link="'+esc(i.url)+'">Copy link</button></div></article>'; 
-  }).join("");
+  }).join("")+
+  "";
+
+  composeLiveOverview(items,lastQuery).then(answer => {
+    const output = $("liveAnswerText");
+    if(!output) return;
+    const paragraphs = String(answer||"").split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,(match,n)=>{const index=Number(n)-1;const source=items[index];return source?' <button class="answer-cite" data-open-url="'+esc(source.url)+'" aria-label="Open cited source '+n+'">['+n+']</button>':' '+match;})+'</p>').join("");
+    output.innerHTML=paragraphs||'<p>There was not enough verified text to compose a useful answer. Open the linked sources below for full context.</p>';
+  }).catch(()=>{
+    const output=$("liveAnswerText");
+    if(output) output.innerHTML='<p>The answer could not be prepared automatically. Open the verified sources below and compare their official wording before presenting a position.</p>';
+  });
 }
 
 function moreHtml(){

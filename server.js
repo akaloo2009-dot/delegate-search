@@ -197,6 +197,17 @@ const server = http.createServer(async (request, response) => {
         if(!question) return sendJson(response,400,{error:"Question is required"});
         const evidence = sources.map((source,n) => `[${n+1}] ${source.title||source.host||"Source"}\n${source.url||""}\n${source.snippet||""}`).join("\n\n");
 
+        if(!process.env.AI_API_KEY || !process.env.AI_API_URL) {
+          try {
+            const prompt = "You are a careful MUN research assistant. Write a useful, diplomatic 3-5 paragraph answer to the question below. Answer only from the supplied verified sources. Do not invent facts, numbers, dates or positions. Use numbered citations like [1] and [2] after claims. Explain what is directly supported, what differs across sources, and how a delegate should frame the issue.\n\nQuestion: "+question+"\n\nVerified sources:\n"+evidence;
+            const aiResponse = await fetch("https://text.pollinations.ai/"+encodeURIComponent(prompt),{headers:{"User-Agent":"Delegate-Research","Accept":"text/plain"},signal:AbortSignal.timeout(25000)});
+            if(aiResponse.ok) {
+              const answer = (await aiResponse.text()).trim();
+              if(answer.length>120) return sendJson(response,200,{answer,evidenceMode:"AI grounded in provided sources"});
+            }
+          } catch(_) {}
+        }
+
         if(process.env.AI_API_KEY && process.env.AI_API_URL) {
           const aiResponse = await fetch(process.env.AI_API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.AI_API_KEY},body:JSON.stringify({model:process.env.AI_MODEL||undefined,messages:[{role:"system",content:"You are a careful MUN research assistant. Answer only from the supplied verified sources. Do not introduce facts, predictions or statistics not present in the evidence. Use 3-5 concise paragraphs. Use numbered citations like [1], [2] after claims. Mention caveats and differing positions where the sources support them."},{role:"user",content:"Question: "+question+"\n\nVerified sources:\n"+evidence}],temperature:0.2})});
           if(aiResponse.ok) {
@@ -206,20 +217,69 @@ const server = http.createServer(async (request, response) => {
           }
         }
 
+        const stop = new Set(["the","a","an","and","or","for","from","that","with","about","what","which","this","how","does","would","could","should","they","have","been","were"]);
+        const terms = question.toLowerCase().replace(/[^a-z0-9]+/g," ").split(/\s+/).filter(word=>word.length>3&&!stop.has(word));
         const cleanSentences = [];
-        sources.forEach((source,sourceIndex) => {
-          const sentences = String(source.snippet||source.title||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[];
-          sentences.forEach(sentence => {
-            const text = sentence.trim();
-            if(text.length>25) cleanSentences.push({text,n:sourceIndex+1,url:source.url,title:source.title||source.host});
+
+        for(let sourceIndex=0; sourceIndex<sources.length; sourceIndex++) {
+          const source = sources[sourceIndex];
+          let text = "";
+          try {
+            const pageResponse = await fetch(source.url,{headers:{"User-Agent":"Mozilla/5.0 Delegate Research","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(9000)});
+            if(pageResponse.ok) {
+              const html = await pageResponse.text();
+              const metaMatch = html.match(/<meta[^>]+(?:name|property)=?["']?(?:description|og:description)["']?[^>]+content=["']([^"']{35,500})["']/i) || html.match(/<meta[^>]+content=["']([^"']{35,500})["'][^>]+(?:name|property)=?["']?(?:description|og:description)/i);
+              const articleParagraphs = [...html.matchAll(/<(?:p|blockquote)[^>]*>([\s\S]*?<\/(?:p|blockquote)>)/gi)].map(match=>match[1].replace(/<[^>]+>/g," ")).join(" ");
+              const metaText = metaMatch ? metaMatch[1] : "";
+              const cleanPage = (metaText || articleParagraphs).replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&#39;/gi,"'").replace(/&quot;/gi,'"').replace(/\s+/g," ").trim();
+              const isNoisy = /donate now|open the main menu|more languages|trending |subscribe|cookie/i.test(cleanPage);
+              text = isNoisy ? "" : cleanPage;
+            }
+          } catch(_) {}
+          if(!text) text = String(source.snippet||source.title||"");
+
+          const sentences = text.match(/[^.!?]{35,260}[.!?]+/g)||[];
+          sentences.forEach(sentence=>{
+            const clean = sentence.replace(/\s+/g," ").trim();
+            if(clean.length<35 || clean.length>260) return;
+            const lower = clean.toLowerCase();
+            if(/donate now|open the main menu|more languages|would you like to read|trending |menu|sign in|subscribe|cookie/.test(lower)) return;
+            const score = terms.reduce((total,term)=>total+(lower.includes(term)?3:0),0);
+            if(score>0) cleanSentences.push({text:clean,n:sourceIndex+1,url:source.url,title:source.title||source.host,score});
           });
+        }
+
+        if(cleanSentences.length===0) {
+          sources.forEach((source,sourceIndex)=>{
+            const text=String(source.snippet||source.title||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
+            if(text.length>25) cleanSentences.push({text,n:sourceIndex+1,url:source.url,title:source.title||source.host,score:1});
+          });
+        }
+
+        cleanSentences.sort((a,b)=>b.score-a.score);
+        const chosen=[];
+        cleanSentences.forEach(item=>{
+          if(chosen.length>=6) return;
+          const sameSourceCount = chosen.filter(existing=>existing.n===item.n).length;
+          if(sameSourceCount>=2) return;
+          if(!chosen.some(existing=>existing.text===item.text)) chosen.push(item);
         });
-        const direct = cleanSentences.slice(0,2);
-        const context = cleanSentences.slice(2,5);
-        const paragraphs = [];
-        if(direct.length) paragraphs.push(direct.map(item=>item.text+' ['+item.n+']').join(" "));
-        if(context.length) paragraphs.push("The relevant sources add that "+context.map(item=>item.text.charAt(0).toLowerCase()+item.text.slice(1)+' ['+item.n+']').join(" "));
-        if(direct.length) paragraphs.push("For committee purposes, delegates should verify the exact wording and publication date on the linked sources before presenting the finding as established policy or fact.");
+
+        const paragraphs=[];
+        if(chosen.length) {
+          const main = chosen.slice(0,3);
+          paragraphs.push("The verified sources indicate that "+main.map(item=>item.text.charAt(0).toLowerCase()+item.text.slice(1)+' ['+item.n+']').join(" "));
+          const context = chosen.slice(3,6);
+          if(context.length) {
+            paragraphs.push("The record is not limited to one view. The additional material clarifies the issue by noting that "+context.map(item=>item.text.charAt(0).toLowerCase()+item.text.slice(1)+' ['+item.n+']').join(" "));
+          } else {
+            paragraphs.push("The sources should be read as complementary: official and intergovernmental material establishes internationally agreed positions or institutional records, while government and NGO material may reflect a national position or independent assessment.");
+          }
+          paragraphs.push("For committee use, delegates should define the question precisely, distinguish binding law from policy or political position, identify the issuing organisation and date, and use the linked passages for a concise quotation or citation. Where official, government and independent sources differ, preserve that disagreement rather than merging the positions into an unsupported consensus.");
+        } else {
+          paragraphs.push("The available verified sources are related to the question, but their search excerpts do not contain enough text to support a reliable detailed answer.");
+          paragraphs.push("Open the listed sources and compare their official wording, scope and publication date before using the issue in a speech or position paper.");
+        }
         sendJson(response,200,{answer:paragraphs.join("\n\n"),evidenceMode:"Source-grounded summary"});
       } catch(error) {
         sendJson(response,502,{error:"Could not compose an answer",detail:error.message});
