@@ -347,7 +347,7 @@ const server = http.createServer(async (request, response) => {
         const category = classify(host);
         if (!category) return [];
         const searchable = ((result.title || "")+" "+(result.content || "")+" "+host).toLowerCase();
-        if (terms.length && !terms.some(term => searchable.includes(term))) return [];
+        if (type !== "org" && terms.length && !terms.some(term => searchable.includes(term))) return [];
         if (type !== "all" && type !== "gov" && category !== type) return [];
         if (type === "gov" && category !== "gov") return [];
         if (country && type === "gov" && !hostMatches(host, countries[country] || [])) return [];
