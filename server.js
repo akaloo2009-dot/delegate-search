@@ -6,6 +6,39 @@ const root = __dirname;
 const port = Number(process.env.PORT || 3000);
 const searxngUrl = process.env.SEARXNG_URL || "http://127.0.0.1:8080";
 
+async function discoverPublicSearxng() {
+  try {
+    const response = await fetch("https://searx.space/data/instances.json", {headers:{"Accept":"application/json","User-Agent":"Delegate-Search/1.0"}});
+    if(!response.ok) return [];
+    const data = await response.json();
+    return Object.entries(data).filter(([url, status]) =>
+      /^https:\/\//.test(url) && status && status.network_type === "normal"
+    ).sort(([,a],[,b]) => (a.timing?.search?.p50 || 9999) - (b.timing?.search?.p50 || 9999)).map(([url]) => url).slice(0,8);
+  } catch(_) {
+    return [];
+  }
+}
+
+async function fetchSearxng(q) {
+  const bases = [searxngUrl, ...(await discoverPublicSearxng())];
+  let firstError = null;
+  for(const base of [...new Set(bases)]) {
+    const query = new URLSearchParams({q, format:"json", language:"en"});
+    try {
+      const upstream = await fetch(base.replace(/\/$/,"") + "/search?" + query.toString(), {headers:{"Accept":"application/json","User-Agent":"Delegate-Search/1.0"}, signal:AbortSignal.timeout(30000)});
+      if(!upstream.ok) { firstError = new Error(base + " returned " + upstream.status); continue; }
+      const contentType = upstream.headers.get("content-type") || "";
+      if(!contentType.includes("json")) { firstError = new Error(base + " did not return JSON"); continue; }
+      const data = await upstream.json();
+      if(Array.isArray(data.results)) return data.results;
+      firstError = new Error(base + " returned no result list");
+    } catch(error) {
+      firstError = error;
+    }
+  }
+  throw firstError || new Error("No SearXNG instance was reachable");
+}
+
 const un = ["un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch","digitallibrary.un.org","unfccc.int","greenclimate.fund","un.org"];
 const igo = ["europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"];
 const ngo = ["icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org","freedomhouse.org","rsf.org","cpj.org","article19.org","cfr.org","chathamhouse.org","sipri.org"];
@@ -53,6 +86,10 @@ function serveFile(response, pathname) {
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
+  if (url.pathname === "/api/status") {
+    sendJson(response, 200, {engine:"SearXNG", configured:searxngUrl, publicDiscovery:"https://searx.space/data/instances.json"});
+    return;
+  }
   if (url.pathname === "/api/search") {
     const q = (url.searchParams.get("q") || "").trim();
     const type = url.searchParams.get("type") || "all";
@@ -62,12 +99,9 @@ const server = http.createServer(async (request, response) => {
     let domains = type === "un" ? un : type === "igo" ? igo : type === "ngo" ? ngo : [];
     if (country && countries[country]) domains = countries[country];
 
-    const query = new URLSearchParams({q, format:"json", language:"en"});
     try {
-      const upstream = await fetch(searxngUrl + "/search?" + query.toString());
-      if (!upstream.ok) throw new Error("SearXNG returned " + upstream.status);
-      const data = await upstream.json();
-      const results = (data.results || []).flatMap(result => {
+      const liveResults = await fetchSearxng(q);
+      const results = liveResults.flatMap(result => {
         let host = "";
         try { host = new URL(result.url).hostname.replace(/^www\./, ""); } catch (_) { return []; }
         const category = classify(host);
