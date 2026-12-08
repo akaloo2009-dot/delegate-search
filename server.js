@@ -56,6 +56,31 @@ function decodeBingLink(link) {
   return link;
 }
 
+async function fetchVerifiedNewsRss(q) {
+  const feeds=["https://www.aljazeera.com/xml/rss/all.xml","https://feeds.reuters.com/reuters/worldNews","https://feeds.bbci.co.uk/news/world/rss.xml","https://rss.apnews.com/apnews/top-news","https://www.timesofisrael.com/feed/","https://www.france24.com/en/rss"];
+  const terms=q.toLowerCase().split(/[^a-z0-9]+/).filter(word=>word.length>2);
+  const items=[];
+  for(const feedUrl of feeds){
+    try{
+      const response=await fetch(feedUrl,{headers:{"User-Agent":"Mozilla/5.0 Delegate Research","Accept":"application/rss+xml,application/xml,text/xml,*/*"},signal:AbortSignal.timeout(8000)});
+      if(!response.ok) continue;
+      const xml=await response.text();
+      for(const block of xml.match(/<(?:item|entry)>[\s\S]*?<\/(?:item|entry)>/gi||[])){
+        const get=tag=>{const match=block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)<\\/"+tag+">","i"));return match?decodeXml(match[1]):""};
+        const title=get("title"); let link=get("link");
+        if(!link){const match=block.match(/<link[^>]+href=["']([^"']+)/i);link=match?match[1]:""}
+        const snippet=get("description")||get("summary")||title;
+        const searchable=(title+" "+snippet).toLowerCase();
+        if(title&&/^https?:\/\//.test(link)&&(terms.length===0||terms.some(term=>searchable.includes(term)))) items.push({title,url:link,content:snippet});
+      }
+    }catch(_){}
+  }
+  const unique=[];
+  for(const item of items) if(!unique.some(existing=>existing.url===item.url)) unique.push(item);
+  if(!unique.length) throw new Error("Verified news feeds returned no usable items");
+  return unique.slice(0,20);
+}
+
 async function fetchBingHtml(q) {
   const url = "https://www.bing.com/search?cc=US&mkt=en-US&setlang=en-US&count=20&q=" + encodeURIComponent(q);
   const response = await fetch(url, {headers:{"Accept":"text/html,application/xhtml+xml","Accept-Language":"en-US,en;q=0.9","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"}, signal:AbortSignal.timeout(15000)});
@@ -72,23 +97,6 @@ async function fetchBingHtml(q) {
     if(title && link && /^https?:\/\//.test(link)) items.push({title,url:link,content:snippet});
   }
   if(!items.length) throw new Error("Bing returned no usable organic items");
-  return items;
-}
-
-async function fetchBingNewsRss(q) {
-  const url="https://www.bing.com/news/search?q="+encodeURIComponent(q)+"&format=rss";
-  const response=await fetch(url,{headers:{"Accept":"application/rss+xml,application/xml;q=0.9,text/xml;q=0.8,*/*;q=0.7","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36","Accept-Language":"en-US,en;q=0.9"},signal:AbortSignal.timeout(15000)});
-  if(!response.ok) throw new Error("Bing News returned "+response.status);
-  const xml=await response.text();
-  const items=[];
-  for(const block of xml.match(/<item>[\s\S]*?<\/item>/gi||[])) {
-    const get=tag=>{const match=block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)<\\/"+tag+">","i"));return match?decodeXml(match[1]):""};
-    const title=get("title");
-    const link=get("link");
-    const snippet=get("description");
-    if(title&&link&&/^https?:\/\//.test(link)) items.push({title,url:link,content:snippet});
-  }
-  if(!items.length) throw new Error("Bing News returned no usable items");
   return items;
 }
 
@@ -155,7 +163,7 @@ async function fetchLiveResults(q, type, country) {
 
   let results = null, engine = "SearXNG";
   if(type === "news") {
-    try { results = await fetchBingNewsRss(q); engine = "Bing News RSS"; } catch(_) {}
+    try { results = await fetchVerifiedNewsRss(q); engine = "Verified news RSS"; } catch(_) {}
   }
   if(type === "org") {
     try { const openAlexResults = await fetchOpenAlexOrganisations(q); if(openAlexResults.length) { results = openAlexResults; engine = "OpenAlex Organisations"; } } catch(_) {}
