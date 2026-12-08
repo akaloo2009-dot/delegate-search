@@ -183,7 +183,48 @@ function serveFile(response, pathname) {
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   if (url.pathname === "/api/status") {
-    sendJson(response, 200, {engine:"SearXNG with Bing Search fallback", configured:searxngUrl, publicDiscovery:"https://searx.space/data/instances.json", cacheMinutes:5});
+    sendJson(response, 200, {engine:"SearXNG with Bing Search fallback", configured:searxngUrl, publicDiscovery:"https://searx.space/data/instances.json", cacheMinutes:5, aiConfigured:Boolean(process.env.AI_API_KEY && process.env.AI_API_URL)});
+    return;
+  }
+  if (url.pathname === "/api/answer" && request.method === "POST") {
+    let body = "";
+    request.on("data", chunk => { body += chunk; if(body.length > 100000) request.destroy(); });
+    request.on("end", async () => {
+      try {
+        const payload = JSON.parse(body || "{}");
+        const question = String(payload.question || "").trim().slice(0,1000);
+        const sources = Array.isArray(payload.sources) ? payload.sources.slice(0,6) : [];
+        if(!question) return sendJson(response,400,{error:"Question is required"});
+        const evidence = sources.map((source,n) => `[${n+1}] ${source.title||source.host||"Source"}\n${source.url||""}\n${source.snippet||""}`).join("\n\n");
+
+        if(process.env.AI_API_KEY && process.env.AI_API_URL) {
+          const aiResponse = await fetch(process.env.AI_API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.AI_API_KEY},body:JSON.stringify({model:process.env.AI_MODEL||undefined,messages:[{role:"system",content:"You are a careful MUN research assistant. Answer only from the supplied verified sources. Do not introduce facts, predictions or statistics not present in the evidence. Use 3-5 concise paragraphs. Use numbered citations like [1], [2] after claims. Mention caveats and differing positions where the sources support them."},{role:"user",content:"Question: "+question+"\n\nVerified sources:\n"+evidence}],temperature:0.2})});
+          if(aiResponse.ok) {
+            const data = await aiResponse.json();
+            const answer = data.choices?.[0]?.message?.content || data.output_text || data.response;
+            if(answer) return sendJson(response,200,{answer,evidenceMode:"AI grounded in provided sources"});
+          }
+        }
+
+        const cleanSentences = [];
+        sources.forEach((source,sourceIndex) => {
+          const sentences = String(source.snippet||source.title||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[];
+          sentences.forEach(sentence => {
+            const text = sentence.trim();
+            if(text.length>25) cleanSentences.push({text,n:sourceIndex+1,url:source.url,title:source.title||source.host});
+          });
+        });
+        const direct = cleanSentences.slice(0,2);
+        const context = cleanSentences.slice(2,5);
+        const paragraphs = [];
+        if(direct.length) paragraphs.push(direct.map(item=>item.text+' ['+item.n+']').join(" "));
+        if(context.length) paragraphs.push("The relevant sources add that "+context.map(item=>item.text.charAt(0).toLowerCase()+item.text.slice(1)+' ['+item.n+']').join(" "));
+        if(direct.length) paragraphs.push("For committee purposes, delegates should verify the exact wording and publication date on the linked sources before presenting the finding as established policy or fact.");
+        sendJson(response,200,{answer:paragraphs.join("\n\n"),evidenceMode:"Source-grounded summary"});
+      } catch(error) {
+        sendJson(response,502,{error:"Could not compose an answer",detail:error.message});
+      }
+    });
     return;
   }
   if (url.pathname === "/api/search") {
