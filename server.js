@@ -172,14 +172,14 @@ async function fetchLiveResults(q, type, country) {
   if(!results || results.length===0) {
     try {
       const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
-      results = await fetchGoogleHtml(type === "org" ? q+" policy analysis research institute organisation"+categoryQuery : providerQuery+countryRestriction); engine = "Google Search";
+      results = await fetchGoogleHtml(type === "org" ? q+" policy analysis research institute organisation"+categoryQuery : type === "all" ? q+(countryText)+" -chatgpt -pinterest -facebook" : providerQuery+countryRestriction); engine = "Google Search";
     } catch(_) {}
   }
   if(!results || results.length===0) {
     try {
       const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
       const enhancedQuery = type === "org" ? q+" (policy analysis OR research organisation OR research institute)" : q;
-      results = await fetchBingHtml(enhancedQuery+categoryQuery+countryRestriction); engine = "Bing Search";
+      results = await fetchBingHtml(type === "all" ? q+(countryText)+" -chatgpt -pinterest -facebook" : enhancedQuery+categoryQuery+countryRestriction); engine = "Bing Search";
     } catch(error) { throw error; }
   }
   const value = {results,engine};
@@ -405,7 +405,7 @@ const server = http.createServer(async (request, response) => {
         const category = result.type || classify(host);
         if (!category) return [];
         const searchable = ((result.title || "")+" "+(result.content || "")+" "+host).toLowerCase();
-        if (type !== "org" && terms.length && terms.filter(term => searchable.includes(term)).length < Math.ceil(terms.length*0.5)) return [];
+        if (type === "all" && terms.length && terms.filter(term => searchable.includes(term)).length < 1) return [];
         if (type !== "all" && type !== "gov" && category !== type) return [];
         if (type === "gov" && category !== "gov") return [];
         if (country && type === "gov" && !hostMatches(host, countries[country] || [])) return [];
