@@ -125,10 +125,9 @@ tr:last-child td{border-bottom:0}
 .answer-overview{margin:18px 0 26px;background:var(--card);border:1px solid #C9D8F3;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(45,108,223,.06)}
 .answer-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px 14px;border-bottom:1px solid var(--line)}
 .answer-heading h2{font-size:1.25rem;margin:3px 0 0;line-height:1.35}
-.answer-label{color:var(--blue);font-size:.72rem;font-weight:800}
 .answer-count{flex:none;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:5px 10px;font-size:.76rem;font-weight:700}
-.answer-body{padding:16px 20px 4px}.answer-intro{margin:0 0 8px;color:var(--muted);font-size:.88rem}
-.answer-points{margin:0;padding:0 0 0 20px}.answer-points li{margin:10px 0;color:#26344D;line-height:1.55}.answer-points li::marker{color:var(--blue);font-weight:800}
+.answer-body{padding:16px 20px 12px}.answer-body p{margin:0 0 12px;color:#26344D;font-size:.96rem;line-height:1.65}.answer-body p:last-child{margin-bottom:0}.answer-body b{color:var(--ink);font-weight:800}
+.answer-points{margin:0;padding:0 0 0 20px}
 .answer-cite{border:0;background:none;color:var(--blue);font:inherit;font-weight:800;padding:0 2px;cursor:pointer}
 .answer-cite:hover{text-decoration:underline}
 .source-divider{display:flex;justify-content:space-between;gap:12px;margin:12px 20px 8px;color:var(--muted);font-size:.78rem;font-weight:700;text-transform:uppercase}

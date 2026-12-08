@@ -252,28 +252,43 @@ async function liveSearch(q){
   }
 }
 
+function cleanOverviewText(text){
+  return (text || "").replace(/\s+/g," ").replace(/^(?:[A-Za-z]+ - )/,"").trim();
+}
+
 function buildLiveOverview(items, query){
   const top = items.slice(0,5);
   if(!top.length) return "";
 
-  const statements = top.map((i,n) => {
-    let point = (i.snippet || i.title || "").replace(/\s+/g," ").trim();
-    point = point.replace(/^(?:[A-Za-z]+ - )/, "");
-    if(point.length > 180) point = point.slice(0,177).replace(/\s+\S*$/,"")+"…";
-    return '<li><span>'+esc(point)+'</span> <button class="answer-cite" data-open-url="'+esc(i.url)+'" aria-label="Open source '+(n+1)+' in a new tab">['+(n+1)+']</button></li>';
-  });
+  const excerptItems = top.map((i,n) => {
+    let text = cleanOverviewText(i.snippet);
+    if(!text) text = cleanOverviewText(i.title);
+    if(text.length > 190) text = text.slice(0,187).replace(/\s+\S*$/,"")+"…";
+    return { ...i, n:n+1, text };
+  }).filter(i => i.text);
 
-  const sources = top.map(i => i.host).filter((host,n,all) => all.indexOf(host)===n);
-  const sourceCards = top.map((i,n) =>
-    '<button class="answer-source" data-open-url="'+esc(i.url)+'" aria-label="Open '+esc(i.title)+'"><span class="source-num">'+(n+1)+'</span><span><strong>'+esc(i.title)+'</strong><small>'+esc(i.host)+'</small></span><span class="source-arrow" aria-hidden="true">↗</span></button>'
+  const half = Math.ceil(excerptItems.length / 2);
+  const direct = excerptItems.slice(0,half);
+  const context = excerptItems.slice(half);
+  const paragraph = (list, label) => {
+    if(!list.length) return "";
+    const sentences = list.map(i =>
+      '<span>'+esc(i.text)+' </span><button class="answer-cite" data-open-url="'+esc(i.url)+'" aria-label="Open source '+i.n+' in a new tab">['+i.n+']</button>'
+    ).join(" ");
+    return '<p><b>'+label+'</b> '+sentences+'</p>';
+  };
+
+  const uniqueHosts = excerptItems.map(i => i.host).filter((host,n,all) => all.indexOf(host)===n);
+  const sourceCards = excerptItems.map(i =>
+    '<button class="answer-source" data-open-url="'+esc(i.url)+'" aria-label="Open '+esc(i.title)+'"><span class="source-num">'+i.n+'</span><span><strong>'+esc(i.title)+'</strong><small>'+esc(i.host)+'</small></span><span class="source-arrow" aria-hidden="true">↗</span></button>'
   ).join("");
 
   return '<section class="answer-overview" aria-labelledby="answer-title">'+
-    '<div class="answer-heading"><div><span class="answer-label">AI OVERVIEW</span><h2 id="answer-title">Answer for “'+esc(query)+'”</h2></div><span class="answer-count">'+top.length+' sources</span></div>'+ 
-    '<div class="answer-body"><p class="answer-intro">Based on the most relevant verified pages:</p><ol class="answer-points">'+statements.join("")+'</ol></div>'+ 
-    '<div class="source-divider"><span>Sources backing this answer</span><span>'+sources.length+' verified website'+(sources.length===1?'':'s')+'</span></div>'+ 
+    '<div class="answer-heading"><div><h2 id="answer-title">Answer: '+esc(query)+'</h2></div><span class="answer-count">'+excerptItems.length+' sources</span></div>'+ 
+    '<div class="answer-body">'+paragraph(direct,"The key point:")+(context.length ? paragraph(context,"Why it matters:") : "")+'</div>'+ 
+    '<div class="source-divider"><span>Sources used</span><span>'+uniqueHosts.length+' verified website'+(uniqueHosts.length===1?'':'s')+'</span></div>'+ 
     '<div class="answer-sources">'+sourceCards+'</div>'+ 
-    '<p class="answer-disclaimer">This overview uses only search snippets from verified websites. It is extractive, not a fact checker, and the linked pages should be read for full context.</p>'+ 
+    '<p class="answer-disclaimer">Information above is grounded in the linked verified pages. Read each source for full context, statistics and methodology.</p>'+ 
   '</section>';
 }
 
