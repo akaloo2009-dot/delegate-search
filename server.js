@@ -193,13 +193,13 @@ const server = http.createServer(async (request, response) => {
       try {
         const payload = JSON.parse(body || "{}");
         const question = String(payload.question || "").trim().slice(0,1000);
-        const sources = Array.isArray(payload.sources) ? payload.sources.slice(0,6) : [];
+        const sources = Array.isArray(payload.sources) ? payload.sources.slice(0,12) : [];
         if(!question) return sendJson(response,400,{error:"Question is required"});
         const evidence = sources.map((source,n) => `[${n+1}] ${source.title||source.host||"Source"}\n${source.url||""}\n${source.snippet||""}`).join("\n\n");
 
         if(!process.env.AI_API_KEY || !process.env.AI_API_URL) {
           try {
-            const prompt = "You are a careful MUN research assistant. Write a useful, diplomatic 3-5 paragraph answer to the question below. Answer only from the supplied verified sources. Do not invent facts, numbers, dates or positions. Use numbered citations like [1] and [2] after claims. Explain what is directly supported, what differs across sources, and how a delegate should frame the issue.\n\nQuestion: "+question+"\n\nVerified sources:\n"+evidence;
+            const prompt = "You are Delegate's MUN research writer. Produce a full, well-written and useful answer that looks like a natural encyclopedia-style overview, not a bullet list or a short snippet. Use several substantial paragraphs, including small explanatory sentences, medium analytical sentences and some longer diplomatic analysis. Begin with a direct answer to the exact question. Then explain the issue, its legal or policy context, the major positions, relevant facts, caveats and possible delegate implications. Use only the supplied verified sources: UN, government, official news, intergovernmental organisations and reputable NGOs or research organisations. Do not invent facts, citations, statistics or quotations. Use numbered citations such as [1], [2] and [3] immediately after the claims they support. Clearly distinguish official government positions from independent analysis. If sources disagree, explain the disagreement rather than forcing consensus. If the evidence is incomplete, say exactly what it does not establish. Keep the answer detailed enough for a delegate to use in a position paper or speech, while remaining neutral and readable.\n\nQuestion: "+question+"\n\nVerified sources:\n"+evidence;
             const aiResponse = await fetch("https://text.pollinations.ai/"+encodeURIComponent(prompt),{headers:{"User-Agent":"Delegate-Research","Accept":"text/plain"},signal:AbortSignal.timeout(25000)});
             if(aiResponse.ok) {
               const answer = (await aiResponse.text()).trim();
@@ -209,7 +209,7 @@ const server = http.createServer(async (request, response) => {
         }
 
         if(process.env.AI_API_KEY && process.env.AI_API_URL) {
-          const aiResponse = await fetch(process.env.AI_API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.AI_API_KEY},body:JSON.stringify({model:process.env.AI_MODEL||undefined,messages:[{role:"system",content:"You are a careful MUN research assistant. Answer only from the supplied verified sources. Do not introduce facts, predictions or statistics not present in the evidence. Use 3-5 concise paragraphs. Use numbered citations like [1], [2] after claims. Mention caveats and differing positions where the sources support them."},{role:"user",content:"Question: "+question+"\n\nVerified sources:\n"+evidence}],temperature:0.2})});
+          const aiResponse = await fetch(process.env.AI_API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.AI_API_KEY},body:JSON.stringify({model:process.env.AI_MODEL||undefined,messages:[{role:"system",content:"You are Delegate's MUN research writer. Produce a complete, readable overview in several substantial paragraphs. Begin with a direct answer, then explain context, relevant positions, facts, differences, caveats and delegate implications. Use only supplied verified sources and numbered citations. Do not invent facts or citations. Distinguish official positions from independent analysis. Keep every paragraph useful for committee preparation."},{role:"user",content:"Question: "+question+"\n\nVerified sources:\n"+evidence}],temperature:0.2})});
           if(aiResponse.ok) {
             const data = await aiResponse.json();
             const answer = data.choices?.[0]?.message?.content || data.output_text || data.response;

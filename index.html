@@ -288,7 +288,7 @@ function cleanOverviewText(text){
 let liveAnswerSources = [];
 
 async function composeLiveOverview(items, query){
-  const response = await fetch("/api/answer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:query,sources:items.slice(0,6)})});
+  const response = await fetch("/api/answer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:query,sources:items.slice(0,12)})});
   const data = await response.json();
   if(!response.ok) throw new Error(data.error||"Answer unavailable");
   return data.answer;
@@ -298,7 +298,7 @@ function buildLiveOverview(items, query){
   const top = items.slice(0,4);
   if(!top.length) return "";
 
-  liveAnswerSources = items.slice(0,6);
+  liveAnswerSources = items.slice(0,12);
 
   const excerpts = top.map((i,n) => {
     let text = cleanOverviewText(i.snippet || i.title);
@@ -457,7 +457,7 @@ document.addEventListener("submit", e => {
   if(!question) return;
   const output = $("followupAnswer");
   output.hidden=false;
-  output.innerHTML='<p class="followup-loading">Preparing a source-grounded response…</p>';
+  output.innerHTML='<p class="followup-loading">Preparing a detailed answer from the verified sources…</p>';
   fetch("/api/answer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,sources:liveAnswerSources})}).then(r=>r.json()).then(data=>{
     if(data.error) throw new Error(data.error);
     const paragraphs = String(data.answer||"").split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,' <button class="answer-cite" data-followup-cite="$1">[$1]</button>')+'</p>').join("");
