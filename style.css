@@ -84,6 +84,8 @@ footer{margin-top:50px}
 
 /* Home extras */
 .wide{max-width:1040px}
+body.searched #liveSearchSlot,body.searched #results,body.searched #queryLine{max-width:760px;margin-left:auto;margin-right:auto}
+.desk-rail{display:none}@media(min-width:1180px){body.searched .desk-rail{display:flex;position:fixed;top:180px;width:150px;flex-direction:column;gap:8px;color:var(--muted);font-size:.78rem}.desk-rail-left{left:20px}.desk-rail-right{right:20px}.desk-rail span{font-weight:800;color:var(--ink);font-size:.72rem;text-transform:uppercase;margin-bottom:4px}.desk-rail b{font-size:.76rem;border-left:2px solid var(--line);padding-left:8px;color:var(--muted)}}
 .try{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0 40px}
 .try span{color:var(--muted);font-size:.88rem;align-self:center}
 .sec-title{font-size:1.3rem;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}

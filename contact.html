@@ -1,28 +1,27 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Contact us – Delegate</title>
+<title>Contact us – Delegate Search</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head>
-<body><nav class="nav" aria-label="Main"><div class="in"><a class="brand" href="index.html">Dele<span>gate</span></a><ul><li><a class="l" href="index.html">Home</a></li><li><a class="l" href="how-it-works.html">How it works</a></li><li><a class="l" href="toolkit.html">MUN toolkit</a></li><li><a class="l" href="about.html">About us</a></li><li><a class="l" href="organisation.html">Our organisation</a></li><li><a class="l" href="contact.html" aria-current="page">Contact us</a></li></ul></div></nav><main class="page"><h1>Contact us</h1>
+<body><nav class="nav" aria-label="Main"><div class="in"><a class="brand" href="index.html">Delegate <span>Search</span></a><label class="nav-menu"><span>Menu</span><select onchange="location.href=this.value" aria-label="Open a website page"><option value="index.html">Home</option><option value="how-it-works.html">How it works</option><option value="toolkit.html">MUN toolkit</option><option value="about.html">About us</option><option value="organisation.html">Our organisation</option><option value="contact.html" selected>Contact us</option></select></label></div></nav><main class="page"><h1>Contact us</h1>
 <p class="lead">Questions, corrections or a source we should add? Send us a note.</p>
 <form class="cform" id="cf">
 <label>Your name<input name="n" required></label>
 <label>Your email<input name="e" type="email" required></label>
 <label>Topic<select name="t"><option>Suggest a source</option><option>Report a problem</option><option>Partnership or MUN society</option><option>Something else</option></select></label>
 <label>Message<textarea name="m" required></textarea></label>
-<button type="submit">Send message</button>
+<button type="submit">Prepare message</button>
 </form>
-<p style="margin-top:14px;font-size:.88rem;color:var(--muted)">This opens your email app with the message filled in. Replace <b>hello@example.com</b> with your real address in <code>contact.html</code>.</p>
+<p style="margin-top:14px;font-size:.88rem;color:var(--muted)">Prepare a source suggestion or report a problem. This version copies the complete message so you can send it through your preferred channel.</p>
 <script>
-document.getElementById("cf").addEventListener("submit",function(e){e.preventDefault();var f=e.target;
-location.href="mailto:hello@example.com?subject="+encodeURIComponent("[Delegate] "+f.t.value)+"&body="+encodeURIComponent(f.m.value+"\n\nFrom: "+f.n.value+" ("+f.e.value+")");});
+document.getElementById("cf").addEventListener("submit",async function(e){e.preventDefault();var f=e.target;var text="[Delegate Search - "+f.t.value+"]\n\n"+f.m.value+"\n\nFrom: "+f.n.value+" ("+f.e.value+")";try{await navigator.clipboard.writeText(text);var button=f.querySelector("button");button.textContent="Copied feedback";setTimeout(function(){button.textContent="Prepare message";},2200);}catch(error){alert(text);}});
 </script></main><footer>
 <div class="fgrid">
-<div><b>Delegate</b><span style="color:var(--muted);font-size:.88rem">Verified research for<br>Model United Nations.</span></div>
+<div><b>Delegate Search</b><span style="color:var(--muted);font-size:.88rem">Verified research for<br>Model United Nations.</span></div>
 <div><b>Explore</b><a href="index.html">Search</a><a href="how-it-works.html">How it works</a><a href="toolkit.html">MUN toolkit</a></div>
 <div><b>About</b><a href="about.html">About us</a><a href="organisation.html">Our organisation</a><a href="contact.html">Contact us</a></div>
 <div><b>Good to know</b><span style="color:var(--muted);font-size:.88rem;display:block;max-width:260px">Government sites show official positions, not neutral fact. Cross-check with UN and NGO sources.</span></div>
 </div>
-<p style="margin:24px 0 0">&copy; 2026 Delegate. An independent student resource, not affiliated with the United Nations.</p>
+<p style="margin:24px 0 0">&copy; 2026 Delegate Search. Built by solo coder Arun. An independent student resource, not affiliated with the United Nations.</p>
 </footer></body></html>

@@ -44,6 +44,8 @@
   <div id="ovSlot"></div>
   <div id="liveSearchSlot"></div>
   <div id="results"></div>
+  <aside class="desk-rail desk-rail-left" aria-label="Verified research benefits"><span>Verified research</span><b>UN</b><b>Government</b><b>Independent analysis</b></aside>
+  <aside class="desk-rail desk-rail-right" aria-label="Committee output"><span>Committee-ready</span><b>Country viewpoint</b><b>Exact-source links</b><b>APA & MLA</b></aside>
 
   <section id="home-extra">
     <div class="try"><span>Try:</span>
@@ -86,17 +88,20 @@
     <h2 class="sec-title" style="margin-top:44px">Why not just use Google?</h2>
     <p class="sec-sub">Delegate is built for one job: research you can cite in committee.</p>
     <table><tr><th></th><th>Delegate</th><th>A regular search engine</th></tr>
-    <tr><td>Where results come from</td><td>Only UN, government, intergovernmental and NGO sources</td><td>Anything, including blogs, ads and unverified pages</td></tr>
+    <tr><td>Where results come from</td><td>UN, government, intergovernmental, NGOs, official news and research organisations</td><td>Anything, including blogs, ads and unverified pages</td></tr>
     <tr><td>Source labels</td><td>Every result is badged by source type</td><td>Not shown</td></tr>
-    <tr><td>Overview</td><td>Numbered, with links to the sources behind it</td><td>May draw on any website</td></tr>
+    <tr><td>Answer overview</td><td>Detailed paragraphs, citations and supporting quotations</td><td>May draw from and mix unverified sources</td></tr>
     <tr><td>Country positions</td><td>Pick a country to see its official sites</td><td>Needs manual search tricks</td></tr>
     <tr><td>Citations</td><td>One-click APA and MLA</td><td>Copy and format by hand</td></tr>
-    <tr><td>Bibliography</td><td>Save sources and copy the whole list</td><td>Not included</td></tr></table>
+    <tr><td>Official viewpoints</td><td>Select a country and separate its stated position from the general issue</td><td>Requires manual country research</td></tr>
+    <tr><td>Bibliography</td><td>Save sources and copy the whole list</td><td>Not included</td></tr>
+    <tr><td>Follow-up questions</td><td>Ask for clarification using the same cited sources</td><td>Separate prompts, no source trail</td></tr>
+    <tr><td>Source reader</td><td>Open exact pages in an in-site side panel</td><td>Opens and loses results in a new tab</td></tr></table>
   </section>
 </main>
 <footer>
 <div class="fgrid">
-<div><b>Delegate</b><span style="color:var(--muted);font-size:.88rem">Verified research for<br>Model United Nations.</span></div>
+<div><b>Delegate Search</b><span style="color:var(--muted);font-size:.88rem">Verified research for<br>Model United Nations.</span></div>
 <div><b>Explore</b><a href="index.html">Search</a><a href="how-it-works.html">How it works</a><a href="toolkit.html">MUN toolkit</a></div>
 <div><b>About</b><a href="about.html">About us</a><a href="organisation.html">Our organisation</a><a href="contact.html">Contact us</a></div>
 <div><b>Good to know</b><span style="color:var(--muted);font-size:.88rem;display:block;max-width:260px">Government sites show official positions, not neutral fact. Cross-check with UN and NGO sources.</span></div>
@@ -334,7 +339,8 @@ function renderLiveResults(items){
   composeLiveOverview(items,lastQuery).then(answer => {
     const output = $("liveAnswerText");
     if(!output) return;
-    const paragraphs = String(answer||"").split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,(match,n)=>{const index=Number(n)-1;const source=items[index];return source?' <button class="answer-cite" data-open-url="'+esc(source.url)+'" aria-label="Open cited source '+n+'">['+n+']</button>':' '+match;})+'</p>').join("");
+    const cleanAnswer = String(answer||"").replace(/\*\*|\*/g,"").replace(/^#{1,6}\s*/gm,"").replace(/^[-•]\s+/gm,"").replace(/\n{3,}/g,"\n\n");
+    const paragraphs = cleanAnswer.split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,(match,n)=>{const index=Number(n)-1;const source=items[index];return source?' <button class="answer-cite" data-open-url="'+esc(source.url)+'" aria-label="Open cited source '+n+'">['+n+']</button>':' '+match;})+'</p>').join("");
     output.innerHTML=paragraphs||'<p>There was not enough verified text to compose a useful answer. Open the linked sources below for full context.</p>';
   }).catch(()=>{
     const output=$("liveAnswerText");
@@ -352,7 +358,7 @@ function overviewHtml(list){
   const mix = Object.keys(counts).map(k => counts[k]+" "+TYPES[k].label).join(", ");
   return '<section class="overview"><h2>Overview</h2><p class="ov-sub">Built from the top '+top.length+' of '+list.length+' verified sources ('+esc(mix)+').</p><ul>'+
     top.map(i => '<li>'+esc(i.snippet)+' <button class="cref" data-n="'+i.n+'" aria-label="Go to source '+i.n+'">'+i.n+'</button></li>').join("")+
-    '</ul><p class="ov-note">This overview is put together from each source’s own description. It is not written by AI. Open the numbered sources for the full text.</p></section>';
+    '</ul><p class="ov-note">This overview is assembled from the linked source descriptions. AI-assisted answers should be checked against the full cited pages.</p></section>';
 }
 function relatedHtml(list){
   const qw = lastQuery.toLowerCase().split(/\s+/), c = {};
@@ -451,7 +457,8 @@ document.addEventListener("submit", e => {
   output.innerHTML='<div class="answer-loading" role="status"><span class="loader" aria-hidden="true"></span><div><b>Preparing the follow-up</b><small>Using the same verified sources.</small></div></div><p class="ai-warning">AI-generated responses can contain errors. Verify important claims.</p>';
   fetch("/api/answer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,country:$('country').value,sources:liveAnswerSources})}).then(r=>r.json()).then(data=>{
     if(data.error) throw new Error(data.error);
-    const paragraphs = String(data.answer||"").split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,' <button class="answer-cite" data-followup-cite="$1">[$1]</button>')+'</p>').join("");
+    const cleanAnswer = String(data.answer||"").replace(/\*\*|\*/g,"").replace(/^#{1,6}\s*/gm,"").replace(/^[-•]\s+/gm,"").replace(/\n{3,}/g,"\n\n");
+    const paragraphs = cleanAnswer.split(/\n\n+/).filter(Boolean).map(text=>'<p>'+esc(text).replace(/\[(\d+)\]/g,' <button class="answer-cite" data-followup-cite="$1">[$1]</button>')+'</p>').join("");
     output.innerHTML='<div class="followup-heading"><b>Follow-up</b><span>Based on the same sources</span></div>'+paragraphs;
   }).catch(()=>{ output.innerHTML='<p class="followup-loading">The follow-up service could not prepare an answer. The supporting sources remain available above.</p>'; });
 });
