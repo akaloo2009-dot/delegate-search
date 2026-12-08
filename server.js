@@ -184,7 +184,7 @@ async function fetchLiveResults(q, type, country) {
     try { results = await fetchVerifiedNewsRss(q); engine = "Verified news RSS"; } catch(_) {}
   }
   if(type === "all") {
-    try { const worksResults = await fetchOpenAlexWorks(q); if(worksResults.length) { results = worksResults; engine = "OpenAlex Works"; } } catch(_) {}
+    try { const worksResults = await fetchOpenAlexWorks(q+countryText); if(worksResults.length) { results = worksResults; engine = "OpenAlex Works"; } } catch(_) {}
   }
   if(type === "org") {
     try { const openAlexResults = await fetchOpenAlexOrganisations(q); if(openAlexResults.length) { results = openAlexResults; engine = "OpenAlex Organisations"; } } catch(_) {}
