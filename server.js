@@ -134,6 +134,8 @@ async function fetchLiveResults(q, type, country) {
 const un = ["un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch","digitallibrary.un.org","unfccc.int","greenclimate.fund","un.org"];
 const igo = ["europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"];
 const ngo = ["icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org","freedomhouse.org","rsf.org","cpj.org","article19.org","cfr.org","chathamhouse.org","sipri.org"];
+const news = ["apnews.com","reuters.com","bbc.com","bbc.co.uk","aljazeera.com","cnn.com","nytimes.com","washingtonpost.com","theguardian.com","france24.com","dw.com","haaretz.com","timesofisrael.com","ynetnews.com","jerusalempost.com","israelnationalnews.com"];
+const organisations = ["carnegieendowment.org","brookings.edu","rand.org","foreignaffairs.com","chathamhouse.org","cfr.org","crisisgroup.org","sipri.org","icj-cij.org","icc-cpi.int"];
 
 const countries = {
   "United States":["state.gov","usun.usmission.gov","whitehouse.gov"],
@@ -154,6 +156,8 @@ function classify(host) {
   if (hostMatches(host, un)) return "un";
   if (hostMatches(host, igo)) return "igo";
   if (hostMatches(host, ngo)) return "ngo";
+  if (hostMatches(host, news)) return "news";
+  if (hostMatches(host, organisations)) return "org";
   if (/(^|\.)(gov|gob|gouv|govt|go)(\.[a-z]{2,3})?$|\.gc\.ca$|\.bund\.de$|\.bundesregierung\.de$/.test(host)) return "gov";
   if (Object.values(countries).some(domains => hostMatches(host, domains))) return "gov";
   return null;

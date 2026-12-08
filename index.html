@@ -26,6 +26,8 @@
       <button class="chip" data-type="gov" aria-pressed="false">Government</button>
       <button class="chip" data-type="igo" aria-pressed="false">Intergovernmental</button>
       <button class="chip" data-type="ngo" aria-pressed="false">NGO</button>
+      <button class="chip" data-type="news" aria-pressed="false">News</button>
+      <button class="chip" data-type="org" aria-pressed="false">Organisations</button>
       <button class="chip" id="savedBtn" type="button">★ Saved (<span id="savedCount">0</span>)</button>
       <select id="country" aria-label="Country position">
         <option value="">Any country</option>
@@ -125,14 +127,18 @@ const TYPES = {
   un:  {label:"UN",                 cls:"b-un"},
   gov: {label:"Government",         cls:"b-gov"},
   igo: {label:"Intergovernmental",  cls:"b-igo"},
-  ngo: {label:"NGO",                cls:"b-ngo"}
+  ngo:  {label:"NGO", cls:"b-ngo"},
+  news: {label:"News", cls:"b-news"},
+  org:  {label:"Organisation", cls:"b-igo"}
 };
 
 /* Whitelist. Add or remove domains freely. */
 const SOURCES = {
   un:  ["legal.un.org","itlos.org","isa.org.jm","imo.org","icao.int","ifad.org","unido.org","unu.edu","unwto.org","unescap.org","uneca.org","cepal.org","unescwa.org","unece.org","ecosoc.un.org","cbd.int","unccd.int","opcw.org","unoosa.org","iom.int","unocha.org","reliefweb.int","undrr.org","wmo.int","itu.int","unidir.org","irena.org","unfpa.org","unaids.org","ctbto.org","unrwa.org","unhabitat.org","unctad.org","greenclimate.fund","unoda.org","unfccc.int","un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch"],
   igo: ["g20.org","opec.org","iea.org","thecommonwealth.org","caricom.org","mercosur.int","oic-oci.org","ecowas.int","sadc.int","eac.int","igad.int","comesa.int","apec.org","adb.org","afdb.org","iadb.org","europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"],
-  ngo: ["rescue.org","care.org","refugeesinternational.org","mercycorps.org","freedomhouse.org","rsf.org","cpj.org","article19.org","fidh.org","globalwitness.org","icanw.org","cfr.org","chathamhouse.org","wvi.org","sipri.org","icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org"]
+  ngo: ["rescue.org","care.org","refugeesinternational.org","mercycorps.org","freedomhouse.org","rsf.org","cpj.org","article19.org","fidh.org","globalwitness.org","icanw.org","cfr.org","chathamhouse.org","wvi.org","sipri.org","icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org"],
+  news: ["apnews.com","reuters.com","bbc.com","bbc.co.uk","aljazeera.com","cnn.com","nytimes.com","washingtonpost.com","theguardian.com","france24.com","dw.com","haaretz.com","timesofisrael.com","ynetnews.com","jerusalempost.com","israelnationalnews.com"],
+  org: ["carnegieendowment.org","brookings.edu","rand.org","foreignaffairs.com","chathamhouse.org","cfr.org","crisisgroup.org","sipri.org","icj-cij.org","icc-cpi.int"]
 };
 /* Government domains are matched by pattern */
 const GOV_RE = /(^|\.)(gov|gob|gouv|go|govt|gv)(\.[a-z]{2,3})?$|(^|\.)gov\.[a-z]{2,3}$|(^|\.)go\.[a-z]{2}$|(^|\.)gc\.ca$|(^|\.)bund\.de$|(^|\.)bundesregierung\.de$|(^|\.)gouvernement\.fr$|(^|\.)diplomatie\.gouv\.fr$|(^|\.)mfa\.[a-z.]+$/;
@@ -190,7 +196,7 @@ Object.keys(COUNTRIES).sort().forEach(c=>{
 
 function classify(host){
   host = host.replace(/^www\./,"");
-  for(const t of ["un","igo","ngo"]){
+  for(const t of ["un","igo","ngo","news","org"]){
     if(SOURCES[t].some(d => host === d || host.endsWith("."+d))) return t;
   }
   if(GOV_RE.test(host) || Object.values(COUNTRIES).some(a => a.some(d => host===d || host.endsWith("."+d)))) return "gov";
@@ -219,11 +225,34 @@ const has = (arr,w) => arr.some(x => x===w || (w.length>3 && x.startsWith(w)));
 
 const SYN = {refugee:["asylum","displacement","migrant"],migrant:["migration","refugee"],migration:["migrant","displacement"],climate:["warming","emission","environment"],warming:["climate"],nuclear:["atomic","disarmament"],weapon:["arm","disarmament"],war:["conflict","armed"],conflict:["war","peace"],hunger:["famine","food","malnutrition"],famine:["hunger","food"],women:["gender","woman"],gender:["women","equality"],child:["children"],kid:["children"],ai:["artificial","intelligence"],cyber:["internet","digital","hacking"],terrorism:["extremism","terrorist"],trade:["tariff","economy"],poverty:["development","inequality"],health:["disease","medical"],pandemic:["epidemic","vaccine","health"],covid:["pandemic","vaccine"],education:["school","learning"],right:["human","freedom"],democracy:["election","freedom"],election:["democracy","observation"],sea:["ocean","maritime"],ocean:["sea","maritime"],oil:["energy","opec"],energy:["renewable","oil"],corruption:["transparency","bribery"],drug:["narcotic","trafficking"],space:["satellite","outer"],court:["justice","tribunal"],sanction:["embargo"],freedom:["press","expression"]};
 
+const SEARCH_CORRECTIONS = {
+  isreal:"israel", isreali:"israeli", palestin:"palestine", palastine:"palestine",
+  governemnt:"government", goernment:"government", offical:"official", resoulution:"resolution",
+  ressolutions:"resolutions", nucleur:"nuclear", miltary:"military", counrty:"country",
+  countrys:"countries", orginisation:"organisation", organisations:"organisations"
+};
+
+function correctSearchQuestion(q){
+  let words = q.trim().replace(/\s+/g," ").split(/(\s+)/).map(part => {
+    if(/^\s+$/.test(part)) return part;
+    const punctuation = part.match(/[.!?,;:]$/)?.[0] || "";
+    const stem = part.slice(0, part.length-punctuation.length);
+    const corrected = SEARCH_CORRECTIONS[stem.toLowerCase()] || stem;
+    return corrected+punctuation;
+  });
+  let text = words.join("").trim();
+  text = text.replace(/\bi\b/g,"I");
+  if(text) text = text.charAt(0).toUpperCase()+text.slice(1);
+  return text;
+}
+
 async function search(q){
+  q = correctSearchQuestion(q);
+  if($("q")) $("q").value = q;
   lastQuery = q;
   document.body.classList.add("searched");
   $("notice").innerHTML = "";
-  $("liveSearchSlot").innerHTML = '<div class="more">Searching live SearXNG sources…</div>';
+  $("liveSearchSlot").innerHTML = '<div class="more">Searching live verified sources…</div>';
   const t = toks(q), phrase = q.toLowerCase().trim();
   const ex = [...new Set(t.flatMap(w => SYN[w] || []))].filter(w => !t.includes(w));
   const items = SOURCE_INDEX.map(([title,url,snippet,tags]) => {
@@ -257,44 +286,43 @@ function cleanOverviewText(text){
 }
 
 function buildLiveOverview(items, query){
-  const top = items.slice(0,5);
+  const top = items.slice(0,4);
   if(!top.length) return "";
 
-  const excerptItems = top.map((i,n) => {
-    let text = cleanOverviewText(i.snippet);
-    if(!text) text = cleanOverviewText(i.title);
-    if(text.length > 190) text = text.slice(0,187).replace(/\s+\S*$/,"")+"…";
-    return { ...i, n:n+1, text };
+  const excerpts = top.map((i,n) => {
+    let text = cleanOverviewText(i.snippet || i.title);
+    text = text.match(/^.{20,220}?[.!?](?:\s|$)/)?.[0] || text.slice(0,220);
+    text = text.replace(/\s+/g," ").replace(/^[\s*]+|[\s*]+$/g,"").trim();
+    return {...i,n:n+1,text};
   }).filter(i => i.text);
 
-  const half = Math.ceil(excerptItems.length / 2);
-  const direct = excerptItems.slice(0,half);
-  const context = excerptItems.slice(half);
-  const paragraph = (list, label) => {
-    if(!list.length) return "";
-    const sentences = list.map(i =>
-      '<span>'+esc(i.text)+' </span><button class="answer-cite" data-open-url="'+esc(i.url)+'" aria-label="Open source '+i.n+' in a new tab">['+i.n+']</button>'
-    ).join(" ");
-    return '<p><b>'+label+'</b> '+sentences+'</p>';
+  const sentence = (i,index) => {
+    const sourceText = esc(i.text);
+    const citation = ' <button class="answer-cite" data-open-url="'+esc(i.url)+'" aria-label="Open source '+i.n+' in a new tab">['+i.n+']</button>';
+    if(index===0) return sourceText+citation;
+    if(index===1) return 'In diplomatic terms, this means that '+sourceText.charAt(0).toLowerCase()+sourceText.slice(1)+citation;
+    if(index===2) return 'Delegates should also consider that '+sourceText.charAt(0).toLowerCase()+sourceText.slice(1)+citation;
+    return 'Taken together, these findings provide the basis for a position that should be supported with the official wording and relevant caveats in the linked source'+citation+'.';
   };
 
-  const uniqueHosts = excerptItems.map(i => i.host).filter((host,n,all) => all.indexOf(host)===n);
-  const sourceCards = excerptItems.map(i =>
+  const prose = excerpts.slice(0,4).map(sentence).join(" ");
+  const uniqueHosts = excerpts.map(i => i.host).filter((host,n,all)=>all.indexOf(host)===n);
+  const sources = excerpts.map(i =>
     '<button class="answer-source" data-open-url="'+esc(i.url)+'" aria-label="Open '+esc(i.title)+'"><span class="source-num">'+i.n+'</span><span><strong>'+esc(i.title)+'</strong><small>'+esc(i.host)+'</small></span><span class="source-arrow" aria-hidden="true">↗</span></button>'
   ).join("");
 
   return '<section class="answer-overview" aria-labelledby="answer-title">'+
-    '<div class="answer-heading"><div><h2 id="answer-title">Answer: '+esc(query)+'</h2></div><span class="answer-count">'+excerptItems.length+' sources</span></div>'+ 
-    '<div class="answer-body">'+paragraph(direct,"The key point:")+(context.length ? paragraph(context,"Why it matters:") : "")+'</div>'+ 
-    '<div class="source-divider"><span>Sources used</span><span>'+uniqueHosts.length+' verified website'+(uniqueHosts.length===1?'':'s')+'</span></div>'+ 
-    '<div class="answer-sources">'+sourceCards+'</div>'+ 
-    '<p class="answer-disclaimer">Information above is grounded in the linked verified pages. Read each source for full context, statistics and methodology.</p>'+ 
+    '<div class="answer-heading"><div><h2 id="answer-title">Answer: '+esc(query)+'</h2></div><span class="answer-count">'+excerpts.length+' sources</span></div>'+ 
+    '<div class="answer-body"><p class="answer-prose">'+prose+'</p></div>'+ 
+    '<div class="source-divider"><span>Supporting sources</span><span>'+uniqueHosts.length+' verified website'+(uniqueHosts.length===1?'':'s')+'</span></div>'+ 
+    '<div class="answer-sources">'+sources+'</div>'+ 
+    '<p class="answer-disclaimer">Read each linked page for full context, official wording, statistics and relevant caveats before using the material in committee.</p>'+ 
   '</section>';
 }
 
 function renderLiveResults(items){
   if(!items.length){
-    $("liveSearchSlot").innerHTML = '<section class="live-unavailable"><div class="live-status-icon" aria-hidden="true">0</div><div><h2>No additional live sources found</h2><p>The curated verified results below are still available for this topic.</p><button class="live-retry" data-retry-live>Try live search again</button></div></section>'; 
+    $("liveSearchSlot").innerHTML = '<section class="live-unavailable"><div class="live-status-icon" aria-hidden="true">0</div><div><h2>No additional verified sources matched</h2><p>The verified source index is still available for this topic.</p><button class="live-retry" data-retry-live>Try live search again</button></div></section>'; 
     return;
   }
   $("liveSearchSlot").innerHTML = buildLiveOverview(items, lastQuery)+'<div class="live-results-heading"><h2>Verified search results</h2><span>'+items.length+' pages</span></div>'+items.map((i,n) => {
@@ -306,7 +334,7 @@ function renderLiveResults(items){
 }
 
 function moreHtml(){
-  return '<div class="more">Live search is powered by SearXNG and restricted to verified sources.</div>';
+  return '<div class="more">Live results are restricted to verified UN, government, intergovernmental, news and organisation sources.</div>';
 }
 
 function overviewHtml(list){
