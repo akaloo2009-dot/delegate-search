@@ -351,22 +351,25 @@ const server = http.createServer(async (request, response) => {
           if(!chosen.some(existing=>existing.text===item.text)) chosen.push(item);
         });
 
-        const paragraphs=[];
-        if(chosen.length) {
-          const main = chosen.slice(0,3);
-          paragraphs.push("The verified sources indicate that "+main.map(item=>item.text.charAt(0).toLowerCase()+item.text.slice(1)+' ['+item.n+']').join(" "));
-          const context = chosen.slice(3,6);
-          if(context.length) {
-            paragraphs.push("The record is not limited to one view. The additional material clarifies the issue by noting that "+context.map(item=>item.text.charAt(0).toLowerCase()+item.text.slice(1)+' ['+item.n+']').join(" "));
-          } else {
-            paragraphs.push("The sources should be read as complementary: official and intergovernmental material establishes internationally agreed positions or institutional records, while government and NGO material may reflect a national position or independent assessment.");
-          }
-          paragraphs.push("For committee use, delegates should define the question precisely, distinguish binding law from policy or political position, identify the issuing organisation and date, and use the linked passages for a concise quotation or citation. Where official, government and independent sources differ, preserve that disagreement rather than merging the positions into an unsupported consensus.");
-        } else {
-          paragraphs.push("The available verified sources are related to the question, but their search excerpts do not contain enough text to support a reliable detailed answer.");
-          paragraphs.push("Open the listed sources and compare their official wording, scope and publication date before using the issue in a speech or position paper.");
-        }
-        sendJson(response,200,{answer:paragraphs.join("\n\n"),evidenceMode:"Source-grounded summary"});
+        const sections=[];
+        const overall=chosen.slice(0,3);
+        sections.push("Overall: "+(overall.length ? overall.map(item=>item.text+' ['+item.n+']').join(" ") : "Not verified in these sources."));
+
+        const countrySources = country ? sources.map((source,index)=>({source,index})).filter(item=>{const host=(item.source.host||"").toLowerCase();const title=(item.source.title||"").toLowerCase();return host && (hostMatches(host,countries[country]||[])||title.toLowerCase().includes(country.toLowerCase()));}) : [];
+        const countryItems = countrySources.map(item=>chosen.find(evidence=>evidence.n===item.index+1)).filter(Boolean);
+        sections.push("Selected country viewpoint: "+(country && countryItems.length ? countryItems.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
+
+        const numericEvidence=chosen.filter(item=>/\b[0-9]+(?:\.|,)?[0-9]*\s*(?:percent|%|million|billion|tonnes|people|countries|states|years)?\b/i.test(item.text));
+        sections.push("Country statistics: "+(country && numericEvidence.length ? numericEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : "Not verified in these sources."));
+        const solutionEvidence=chosen.filter(item=>/\b(policy|plan|action|programme|proposal|fund|target|adapt|mitigat|agreement|measure|initiative|solution)\b/i.test(item.text));
+        sections.push("Country solutions: "+(country && solutionEvidence.length ? solutionEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
+        const problemEvidence=chosen.filter(item=>/\b(problem|challenge|risk|barrier|gap|crisis|lack|shortage|concern|obstacle|dispute)\b/i.test(item.text));
+        sections.push("Country problems: "+(country && problemEvidence.length ? problemEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
+
+        const generalQuote=chosen[0];
+        const countryQuote=countryItems[0];
+        sections.push("Supporting quotations: "+(generalQuote ? "General evidence: "+generalQuote.text+' ['+generalQuote.n+']' : "General evidence: Not verified in these sources.")+(country ? (countryQuote ? " Country official position: "+countryQuote.text+' ['+countryQuote.n+']' : " Country official position: Not verified in these sources.") : ""));
+        sendJson(response,200,{answer:sections.join("\n\n"),evidenceMode:"Source-grounded summary"});
       } catch(error) {
         sendJson(response,502,{error:"Could not compose an answer",detail:error.message});
       }
