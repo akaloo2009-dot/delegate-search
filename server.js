@@ -14,7 +14,7 @@ async function discoverPublicSearxng() {
     const instances = data.instances || data;
     return Object.entries(instances).filter(([url, status]) =>
       /^https:\/\//.test(url) && status && status.network_type !== "tor"
-    ).sort(([,a],[,b]) => (a.timing?.search?.p50 || 9999) - (b.timing?.search?.p50 || 9999)).map(([url]) => url).slice(0,12);
+    ).sort(([,a],[,b]) => (a.timing?.search?.p50 || 9999) - (b.timing?.search?.p50 || 9999)).map(([url]) => url).slice(0,4);
   } catch(_) {
     return [];
   }
@@ -26,7 +26,7 @@ async function fetchSearxng(q) {
   for(const base of [...new Set(bases)]) {
     const query = new URLSearchParams({q, format:"json", language:"en"});
     try {
-      const upstream = await fetch(base.replace(/\/$/,"") + "/search?" + query.toString(), {headers:{"Accept":"application/json","User-Agent":"Delegate-Search/1.0"}, signal:AbortSignal.timeout(30000)});
+      const upstream = await fetch(base.replace(/\/$/,"") + "/search?" + query.toString(), {headers:{"Accept":"application/json","User-Agent":"Delegate-Search/1.0"}, signal:AbortSignal.timeout(base===searxngUrl ? 4000 : 3000)});
       if(!upstream.ok) { firstError = new Error(base + " returned " + upstream.status); continue; }
       const contentType = upstream.headers.get("content-type") || "";
       if(!contentType.includes("json")) { firstError = new Error(base + " did not return JSON"); continue; }
@@ -38,6 +38,52 @@ async function fetchSearxng(q) {
     }
   }
   throw firstError || new Error("No SearXNG instance was reachable");
+}
+
+function decodeXml(value) {
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+}
+
+async function fetchBingRss(q) {
+  const url = "https://www.bing.com/search?format=rss&cc=US&mkt=en-US&setlang=en-US&q=" + encodeURIComponent(q);
+  const response = await fetch(url, {headers:{"Accept":"application/rss+xml, application/xml;q=0.9, */*;q=0.8","User-Agent":"Mozilla/5.0 Delegate Research"}, signal:AbortSignal.timeout(12000)});
+  if(!response.ok) throw new Error("Bing RSS returned " + response.status);
+  const xml = await response.text();
+  const items = [];
+  for(const block of xml.match(/<item>[\s\S]*?<\/item>/gi || [])) {
+    const get = tag => { const match = block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)<\\/"+tag+">","i")); return match ? decodeXml(match[1]) : ""; };
+    const title = get("title");
+    const link = get("link");
+    const snippet = get("description");
+    if(title && link) items.push({title,url:link,content:snippet});
+  }
+  if(!items.length) throw new Error("Bing RSS returned no usable items");
+  return items;
+}
+
+const liveCache = new Map();
+
+async function fetchLiveResults(q, type, country) {
+  const key = JSON.stringify([q,type,country]);
+  const cached = liveCache.get(key);
+  if(cached && Date.now()-cached.time < 5*60*1000) return cached.value;
+
+  let domains = type === "un" ? un : type === "igo" ? igo : type === "ngo" ? ngo : [];
+  if(country && countries[country]) domains = countries[country];
+  const restrictions = type === "gov"
+    ? "(site:.gov OR site:.gov.uk OR site:.gov.au OR site:.gc.ca OR site:.gouv.fr OR site:.gov.in OR site:.gov.cn OR site:.go.jp)"
+    : domains.length ? "("+domains.map(domain => "site:"+domain).join(" OR ")+")" : "";
+  const providerQuery = [q,restrictions].filter(Boolean).join(" ");
+
+  let results = null, engine = "SearXNG";
+  try { results = await fetchSearxng(providerQuery); } catch(_) {}
+  if(!results) {
+    try { results = await fetchBingRss(q); engine = "Bing RSS"; } catch(error) { throw error; }
+  }
+  const value = {results,engine};
+  liveCache.set(key,{time:Date.now(),value});
+  if(liveCache.size>100) liveCache.delete(liveCache.keys().next().value);
+  return value;
 }
 
 const un = ["un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch","digitallibrary.un.org","unfccc.int","greenclimate.fund","un.org"];
@@ -88,7 +134,7 @@ function serveFile(response, pathname) {
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   if (url.pathname === "/api/status") {
-    sendJson(response, 200, {engine:"SearXNG", configured:searxngUrl, publicDiscovery:"https://searx.space/data/instances.json"});
+    sendJson(response, 200, {engine:"SearXNG with Bing RSS fallback", configured:searxngUrl, publicDiscovery:"https://searx.space/data/instances.json", cacheMinutes:5});
     return;
   }
   if (url.pathname === "/api/search") {
@@ -101,19 +147,24 @@ const server = http.createServer(async (request, response) => {
     if (country && countries[country]) domains = countries[country];
 
     try {
-      const liveResults = await fetchSearxng(q);
+      const live = await fetchLiveResults(q,type,country);
+      const liveResults = live.results;
+      const stop = new Set(["the","a","an","of","and","or","for","to","in","on","is","are","with","about","from","what","how","why"]);
+      const terms = q.toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length>2 && !stop.has(word));
       const results = liveResults.flatMap(result => {
         let host = "";
         try { host = new URL(result.url).hostname.replace(/^www\./, ""); } catch (_) { return []; }
         const category = classify(host);
         if (!category) return [];
+        const searchable = ((result.title || "")+" "+(result.content || "")+" "+host).toLowerCase();
+        if (terms.length && !terms.some(term => searchable.includes(term))) return [];
         if (type !== "all" && type !== "gov" && category !== type) return [];
         if (type === "gov" && category !== "gov") return [];
         if (country && !hostMatches(host, countries[country] || [])) return [];
         if (domains.length && !hostMatches(host, domains) && category !== "gov") return [];
         return [{title:result.title || host, url:result.url, snippet:result.content || "", host, type:category}];
       }).slice(0, 20);
-      sendJson(response, 200, {results, engine:"SearXNG"});
+      sendJson(response, 200, {results, engine:live.engine});
     } catch (error) {
       sendJson(response, 502, {error:"Live search unavailable", detail:error.message});
     }
