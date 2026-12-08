@@ -193,14 +193,14 @@ async function fetchLiveResults(q, type, country) {
   if(!results || results.length===0) {
     try {
       const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
-      results = await fetchGoogleHtml(type === "org" ? q+" policy analysis research institute organisation"+categoryQuery : type === "all" ? q+(countryText)+" -chatgpt -pinterest -facebook" : providerQuery+countryRestriction); engine = "Google Search";
+      results = await fetchGoogleHtml(type === "org" ? q+" policy analysis research institute organisation"+categoryQuery : type === "all" ? q+countryText+" climate emissions adaptation policy solutions problems "+countryRestriction+" -chatgpt -pinterest -facebook" : providerQuery+countryRestriction); engine = "Google Search";
     } catch(_) {}
   }
   if(!results || results.length===0) {
     try {
       const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
       const enhancedQuery = type === "org" ? q+" (policy analysis OR research organisation OR research institute)" : q;
-      results = await fetchBingHtml(type === "all" ? q+(countryText)+" -chatgpt -pinterest -facebook" : enhancedQuery+categoryQuery+countryRestriction); engine = "Bing Search";
+      results = await fetchBingHtml(type === "all" ? q+countryText+" climate emissions adaptation policy solutions problems "+countryRestriction+" -chatgpt -pinterest -facebook" : enhancedQuery+categoryQuery+countryRestriction); engine = "Bing Search";
     } catch(error) { throw error; }
   }
   const value = {results,engine};
@@ -222,7 +222,8 @@ const countries = {
   "France":["gouv.fr","diplomatie.gouv.fr"], "Germany":["bundesregierung.de","auswaertiges-amt.de"],
   "Japan":["go.jp","mofa.go.jp"], "Brazil":["gov.br"], "Australia":["gov.au","dfat.gov.au"],
   "Canada":["gc.ca","canada.ca"], "Malaysia":["gov.my","kln.gov.my"], "Indonesia":["go.id","kemlu.go.id"],
-  "Israel":["gov.il","mfa.gov.il","idf.il","gisha.org"], "Iran":["gov.ir","mfa.gov.ir","president.ir"]
+  "Israel":["gov.il","mfa.gov.il","idf.il","gisha.org"], "Iran":["gov.ir","mfa.gov.ir","president.ir"],
+  "Singapore":["gov.sg","mfa.gov.sg","nea.gov.sg","mti.gov.sg","pub.gov.sg","nccs.gov.sg","momentum.gov.sg"]
 };
 
 function hostMatches(host, domains) {
@@ -395,11 +396,12 @@ const server = http.createServer(async (request, response) => {
         const countryItems = countrySources.map(item=>chosen.find(evidence=>evidence.n===item.index+1)).filter(Boolean);
         sections.push("Selected country viewpoint: "+(country && countryItems.length ? countryItems.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
 
-        const numericEvidence=chosen.filter(item=>/\b[0-9]+(?:\.|,)?[0-9]*\s*(?:percent|%|million|billion|tonnes|people|countries|states|years)?\b/i.test(item.text));
-        sections.push("Country statistics: "+(country && numericEvidence.length ? numericEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : "Not verified in these sources."));
-        const solutionEvidence=chosen.filter(item=>/\b(policy|plan|action|programme|proposal|fund|target|adapt|mitigat|agreement|measure|initiative|solution)\b/i.test(item.text));
+        const countryChosen = countryItems.length ? countryItems : chosen;
+        const numericEvidence=countryChosen.filter(item=>/\b[0-9]+(?:\.|,)?[0-9]*\b|percent|%|million|billion|tonnes|co2|ghg|emissions/i.test(item.text));
+        sections.push("Country statistics: "+(country && numericEvidence.length ? numericEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
+        const solutionEvidence=countryChosen.filter(item=>/\b(policy|plan|action|programme|proposal|fund|target|adapt|mitigat|agreement|measure|initiative|solution|strategy|framework|roadmap|reduce|invest)\b/i.test(item.text));
         sections.push("Country solutions: "+(country && solutionEvidence.length ? solutionEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
-        const problemEvidence=chosen.filter(item=>/\b(problem|challenge|risk|barrier|gap|crisis|lack|shortage|concern|obstacle|dispute)\b/i.test(item.text));
+        const problemEvidence=countryChosen.filter(item=>/\b(problem|challenge|risk|barrier|gap|crisis|lack|shortage|concern|obstacle|dispute|vulnerab|sea-level|heat|flood|drought|water|energy)\b/i.test(item.text));
         sections.push("Country problems: "+(country && problemEvidence.length ? problemEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
 
         const generalQuote=chosen[0];
