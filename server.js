@@ -425,7 +425,9 @@ const server = http.createServer(async (request, response) => {
         const category = result.type || classify(host);
         if (!category) return [];
         const searchable = ((result.title || "")+" "+(result.content || "")+" "+host).toLowerCase();
-        if (type === "all" && terms.length && terms.filter(term => searchable.includes(term)).length < 1) return [];
+        if (type === "all" && terms.length && !terms.some(term => searchable.includes(term))) {
+          if (host !== "doi.org" && host !== "eprints.utm.my" && host !== "ukm.my" && host !== "psasir.upm.edu.my") return [];
+        }
         if (type !== "all" && type !== "gov" && category !== type) return [];
         if (type === "gov" && category !== "gov") return [];
         if (country && type === "gov" && !hostMatches(host, countries[country] || [])) return [];
