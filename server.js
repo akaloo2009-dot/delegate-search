@@ -1,41 +1,10 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const vm = require("vm");
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
 const searxngUrl = process.env.SEARXNG_URL || "http://127.0.0.1:8080";
-
-function loadCuratedIndex() {
-  try {
-    const code = fs.readFileSync(path.join(root,"sources-data.js"),"utf8")+"\n;globalThis.__SOURCE_INDEX=SOURCE_INDEX;";
-    const sandbox = {};
-    vm.runInNewContext(code,sandbox,{timeout:1000});
-    return Array.isArray(sandbox.__SOURCE_INDEX) ? sandbox.__SOURCE_INDEX : [];
-  } catch(_) { return []; }
-}
-
-const CURATED_INDEX = loadCuratedIndex();
-
-function curatedFallback(q, type, country) {
-  const stop = new Set(["the","a","an","of","and","or","for","to","in","on","is","are","with","about","from","what","how","why"]);
-  const terms = q.toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length>2 && !stop.has(word));
-  return CURATED_INDEX.map(row => {
-    const [title,url,snippet,tags=""] = row;
-    let host = "";
-    try { host = new URL(url).hostname.replace(/^www\./,""); } catch(_) { return null; }
-    const category = classify(host);
-    if(!category) return null;
-    if(type!=="all" && type!=="gov" && category!==type) return null;
-    if(type==="gov" && category!=="gov") return null;
-    if(country && !hostMatches(host,countries[country]||[])) return null;
-    const haystack = (title+" "+snippet+" "+tags+" "+host).toLowerCase();
-    let score = terms.reduce((total,term) => total+(haystack.includes(term)?1:0),0);
-    if(title.toLowerCase().includes(q.toLowerCase())) score += 4;
-    return score>0 ? {title,url,snippet,host,type:category,score} : null;
-  }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,20).map(({score,...result})=>result);
-}
 
 async function discoverPublicSearxng() {
   try {
@@ -160,27 +129,28 @@ async function fetchLiveResults(q, type, country) {
   if(cached && Date.now()-cached.time < 5*60*1000) return cached.value;
 
   let domains = type === "un" ? un : type === "igo" ? igo : type === "ngo" ? ngo : type === "news" ? news : type === "org" ? organisations : [];
-  if(country && countries[country]) domains = countries[country];
   const restrictions = type === "gov"
     ? "(site:.gov OR site:.gov.uk OR site:.gov.au OR site:.gc.ca OR site:.gouv.fr OR site:.gov.in OR site:.gov.cn OR site:.go.jp)"
     : domains.length ? "("+domains.map(domain => "site:"+domain).join(" OR ")+")" : "";
-  const providerQuery = [q,restrictions].filter(Boolean).join(" ");
+  const countryRestriction = country && countries[country] ? " ("+countries[country].map(domain=>"site:"+domain).join(" OR ")+")" : "";
+  const providerQuery = [q,restrictions,countryRestriction].filter(Boolean).join(" ");
 
   let results = null, engine = "SearXNG";
   if(type === "org") {
-    try { results = await fetchOpenAlexOrganisations(q); engine = "OpenAlex Organisations"; } catch(_) {}
+    try { const openAlexResults = await fetchOpenAlexOrganisations(q); if(openAlexResults.length) { results = openAlexResults; engine = "OpenAlex Organisations"; } } catch(_) {}
   }
-  try { results = await fetchSearxng(providerQuery); } catch(_) {}
-  if(!results) {
+  try { const searxResults = await fetchSearxng(providerQuery); if(searxResults.length) results = searxResults; } catch(_) {}
+  if(!results || results.length===0) {
     try {
-      results = await fetchGoogleHtml(type === "org" ? q+" policy analysis research institute organisation" : q+categoryQuery); engine = "Google Search";
+      const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
+      results = await fetchGoogleHtml(type === "org" ? q+" policy analysis research institute organisation"+categoryQuery : providerQuery+countryRestriction); engine = "Google Search";
     } catch(_) {}
   }
-  if(!results) {
+  if(!results || results.length===0) {
     try {
       const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
       const enhancedQuery = type === "org" ? q+" (policy analysis OR research organisation OR research institute)" : q;
-      results = await fetchBingHtml(enhancedQuery+categoryQuery); engine = "Bing Search";
+      results = await fetchBingHtml(enhancedQuery+categoryQuery+countryRestriction); engine = "Bing Search";
     } catch(error) { throw error; }
   }
   const value = {results,engine};

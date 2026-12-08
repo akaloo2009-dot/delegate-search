@@ -128,7 +128,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="settings.js"></script>
-<script src="sources-data.js"></script>
 <script>
 
 const TYPES = {
@@ -325,7 +324,7 @@ function buildLiveOverview(items, query){
 
 function renderLiveResults(items){
   if(!items.length){
-    $("liveSearchSlot").innerHTML = '<section class="live-unavailable"><div class="live-status-icon" aria-hidden="true">0</div><div><h2>No additional verified sources matched</h2><p>The verified source index is still available for this topic.</p><button class="live-retry" data-retry-live>Try live search again</button></div></section>'; 
+    $("liveSearchSlot").innerHTML = '<section class="live-unavailable"><div class="live-status-icon" aria-hidden="true">0</div><div><h2>No verified live sources matched</h2><p>Try another wording, source category or country viewpoint.</p><button class="live-retry" data-retry-live>Try live search again</button></div></section>'; 
     return;
   }
   $("liveSearchSlot").innerHTML = buildLiveOverview(items, lastQuery)+'<div class="live-results-heading"><h2>Verified search results</h2><span>'+items.length+' pages</span></div>'+items.map((i,n) => {
@@ -382,39 +381,7 @@ function relatedHtml(list){
   return r.length ? '<div class="try related"><span>Related searches:</span>'+r.map(w => '<button class="chip" data-q="'+esc(w)+'">'+esc(w)+'</button>').join("")+'</div>' : "";
 }
 
-function render(items){
-  let list = items.map(i => ({...i, type: classify(i.host)})).filter(i => i.type);
-  if(activeType !== "all") list = list.filter(i => i.type === activeType);
-  const country = $("country").value;
-  list.forEach((i,n) => i.n = n+1);
-  $("stats").innerHTML = list.length ? list.length+' verified result'+(list.length>1?'s':'')+' <span class="hint">New to citations? <button class="linkbtn" data-help>What are APA and MLA?</button></span>' : "";
-  if(!list.length){
-    $("results").innerHTML = '<div class="empty">No results in our index for this search.<br>Try broader keywords or switch to All sources.</div>'+moreHtml();
-    return;
-  }
-  $("results").innerHTML = overviewHtml(list);
-  list.forEach(i => {
-    const t = TYPES[i.type];
-    const el = document.createElement("article");
-    el.className = "result"; el.id = "r"+i.n;
-    el.innerHTML =
-      '<div class="meta"><span class="num">'+i.n+'</span><span class="badge '+t.cls+'">'+t.label+'</span><span>'+esc(i.host.replace(/^www\./,""))+'</span></div>'+
-      '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3>'+
-      '<p>'+esc(i.snippet)+'</p>'+
-      (i.type==="gov" ? '<div class="note">Official government source. Shows that country’s stated position, not neutral fact.</div>' : '')+
-      '<div class="actions"><button data-f="save">'+(isSaved(i)?"★ Saved":"☆ Save")+'</button>'+
-      '<button data-f="apa" title="APA style: American Psychological Association">Copy APA</button>'+
-      '<button data-f="mla" title="MLA style: Modern Language Association">Copy MLA</button>'+
-      '<button data-f="link">Copy link</button></div>';
-    el.querySelector(".actions").addEventListener("click", e => {
-      const f = e.target.dataset.f; if(!f) return;
-      if(f==="save"){ toggleSave(i); e.target.textContent = isSaved(i) ? "★ Saved" : "☆ Save"; return; }
-      copy(cite(i,f));
-    });
-    $("results").appendChild(el);
-  });
-  $("results").insertAdjacentHTML("beforeend", relatedHtml(list)+moreHtml());
-}
+
 
 function cite(i,f){
   const org = i.host.replace(/^www\./,"");
