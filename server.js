@@ -134,6 +134,24 @@ async function fetchGoogleHtml(q) {
   return items;
 }
 
+async function fetchOpenAlexOrganisations(q) {
+  const url="https://api.openalex.org/institutions?search="+encodeURIComponent(q)+"&per-page=20";
+  const response=await fetch(url,{headers:{"Accept":"application/json","User-Agent":"Delegate-Search/1.0 mailto:support@delegatesearch.org"},signal:AbortSignal.timeout(15000)});
+  if(!response.ok) throw new Error("OpenAlex returned "+response.status);
+  const data=await response.json();
+  return (data.results||[]).flatMap(institution=>{
+    const link=institution.homepage_url||institution.works_api_url||institution.id;
+    if(!link) return [];
+    let host="";
+    try { host=new URL(link).hostname.replace(/^www\./,""); } catch(_) { return []; }
+    if(host=== "openalex.org") return [];
+    const title=institution.display_name||host;
+    const country=institution.country_code?", "+institution.country_code:"";
+    const works=typeof institution.works_count==="number"?institution.works_count.toLocaleString()+" works":"Institutional research organisation";
+    return [{title,url:link,content:works+country,host,type:"org"}];
+  }).slice(0,20);
+}
+
 const liveCache = new Map();
 
 async function fetchLiveResults(q, type, country) {
@@ -149,6 +167,9 @@ async function fetchLiveResults(q, type, country) {
   const providerQuery = [q,restrictions].filter(Boolean).join(" ");
 
   let results = null, engine = "SearXNG";
+  if(type === "org") {
+    try { results = await fetchOpenAlexOrganisations(q); engine = "OpenAlex Organisations"; } catch(_) {}
+  }
   try { results = await fetchSearxng(providerQuery); } catch(_) {}
   if(!results) {
     try {
@@ -344,7 +365,7 @@ const server = http.createServer(async (request, response) => {
       const results = liveResults.flatMap(result => {
         let host = "";
         try { host = new URL(result.url).hostname.replace(/^www\./, ""); } catch (_) { return []; }
-        const category = classify(host);
+        const category = result.type || classify(host);
         if (!category) return [];
         const searchable = ((result.title || "")+" "+(result.content || "")+" "+host).toLowerCase();
         if (type !== "org" && terms.length && !terms.some(term => searchable.includes(term))) return [];
