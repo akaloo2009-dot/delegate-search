@@ -128,6 +128,23 @@ async function fetchGoogleHtml(q) {
   return items;
 }
 
+async function fetchOpenAlexWorks(q) {
+  const response=await fetch("https://api.openalex.org/works?search="+encodeURIComponent(q)+"&per-page=20",{headers:{"Accept":"application/json","User-Agent":"Delegate-Search/1.0"},signal:AbortSignal.timeout(15000)});
+  if(!response.ok) throw new Error("OpenAlex works returned "+response.status);
+  const data=await response.json();
+  return (data.results||[]).flatMap(work=>{
+    const link=work.primary_location?.landing_page_url||work.doi||work.id;
+    if(!link) return [];
+    if(!/^https?:\/\//.test(link)) {
+      if(typeof link==="string"&&link.startsWith("https://doi.org/")) return [{title:work.title||"OpenAlex research",url:link,content:work.relevance_score?"OpenAlex research result":"Research result",host:new URL(link).hostname,type:"org"}];
+      return [];
+    }
+    let host=""; try{host=new URL(link).hostname.replace(/^www\./,"")}catch(_){return []}
+    const snippet=[work.publication_year?String(work.publication_year):"",Array.isArray(work.authorships)?work.authorships.slice(0,3).map(a=>a.author?.display_name).filter(Boolean).join(", "):""].filter(Boolean).join(" — ")||"OpenAlex research result";
+    return [{title:work.title||host,url:link,content:snippet,host,type:"org"}];
+  }).slice(0,20);
+}
+
 async function fetchOpenAlexOrganisations(q) {
   const url="https://api.openalex.org/institutions?search="+encodeURIComponent(q)+"&per-page=20";
   const response=await fetch(url,{headers:{"Accept":"application/json","User-Agent":"Delegate-Search/1.0 mailto:support@delegatesearch.org"},signal:AbortSignal.timeout(15000)});
@@ -164,6 +181,9 @@ async function fetchLiveResults(q, type, country) {
   let results = null, engine = "SearXNG";
   if(type === "news") {
     try { results = await fetchVerifiedNewsRss(q); engine = "Verified news RSS"; } catch(_) {}
+  }
+  if(type === "all") {
+    try { const worksResults = await fetchOpenAlexWorks(q); if(worksResults.length) { results = worksResults; engine = "OpenAlex Works"; } } catch(_) {}
   }
   if(type === "org") {
     try { const openAlexResults = await fetchOpenAlexOrganisations(q); if(openAlexResults.length) { results = openAlexResults; engine = "OpenAlex Organisations"; } } catch(_) {}
