@@ -44,20 +44,34 @@ function decodeXml(value) {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
 }
 
-async function fetchBingRss(q) {
-  const url = "https://www.bing.com/search?format=rss&cc=US&mkt=en-US&setlang=en-US&q=" + encodeURIComponent(q);
-  const response = await fetch(url, {headers:{"Accept":"application/rss+xml, application/xml;q=0.9, */*;q=0.8","User-Agent":"Mozilla/5.0 Delegate Research"}, signal:AbortSignal.timeout(12000)});
-  if(!response.ok) throw new Error("Bing RSS returned " + response.status);
-  const xml = await response.text();
+function decodeBingLink(link) {
+  try {
+    const url = new URL(link);
+    const encoded = url.searchParams.get("u") || "";
+    if(encoded.startsWith("a1")) {
+      const decoded = Buffer.from(encoded.slice(2),"base64").toString("utf8");
+      if(/^https?:\/\//.test(decoded)) return decoded;
+    }
+  } catch(_) {}
+  return link;
+}
+
+async function fetchBingHtml(q) {
+  const url = "https://www.bing.com/search?cc=US&mkt=en-US&setlang=en-US&count=20&q=" + encodeURIComponent(q);
+  const response = await fetch(url, {headers:{"Accept":"text/html,application/xhtml+xml","Accept-Language":"en-US,en;q=0.9","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"}, signal:AbortSignal.timeout(15000)});
+  if(!response.ok) throw new Error("Bing returned " + response.status);
+  const html = await response.text();
   const items = [];
-  for(const block of xml.match(/<item>[\s\S]*?<\/item>/gi || [])) {
-    const get = tag => { const match = block.match(new RegExp("<"+tag+"[^>]*>([\\s\\S]*?)<\\/"+tag+">","i")); return match ? decodeXml(match[1]) : ""; };
-    const title = get("title");
-    const link = get("link");
-    const snippet = get("description");
-    if(title && link) items.push({title,url:link,content:snippet});
+  for(const block of html.match(/<li class="b_algo"[\s\S]*?<\/li>/gi || [])) {
+    const heading = block.match(/<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    if(!heading) continue;
+    const paragraph = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    const title = decodeXml(heading[2]);
+    const snippet = paragraph ? decodeXml(paragraph[1]) : "";
+    let link = decodeBingLink(decodeXml(heading[1]).replace(/&amp;/g,"&"));
+    if(title && link && /^https?:\/\//.test(link)) items.push({title,url:link,content:snippet});
   }
-  if(!items.length) throw new Error("Bing RSS returned no usable items");
+  if(!items.length) throw new Error("Bing returned no usable organic items");
   return items;
 }
 
@@ -78,7 +92,7 @@ async function fetchLiveResults(q, type, country) {
   let results = null, engine = "SearXNG";
   try { results = await fetchSearxng(providerQuery); } catch(_) {}
   if(!results) {
-    try { results = await fetchBingRss(q); engine = "Bing RSS"; } catch(error) { throw error; }
+    try { results = await fetchBingHtml(q); engine = "Bing Search"; } catch(error) { throw error; }
   }
   const value = {results,engine};
   liveCache.set(key,{time:Date.now(),value});
@@ -134,7 +148,7 @@ function serveFile(response, pathname) {
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   if (url.pathname === "/api/status") {
-    sendJson(response, 200, {engine:"SearXNG with Bing RSS fallback", configured:searxngUrl, publicDiscovery:"https://searx.space/data/instances.json", cacheMinutes:5});
+    sendJson(response, 200, {engine:"SearXNG with Bing Search fallback", configured:searxngUrl, publicDiscovery:"https://searx.space/data/instances.json", cacheMinutes:5});
     return;
   }
   if (url.pathname === "/api/search") {
