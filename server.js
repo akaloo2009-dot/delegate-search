@@ -113,7 +113,7 @@ async function fetchLiveResults(q, type, country) {
   const cached = liveCache.get(key);
   if(cached && Date.now()-cached.time < 5*60*1000) return cached.value;
 
-  let domains = type === "un" ? un : type === "igo" ? igo : type === "ngo" ? ngo : [];
+  let domains = type === "un" ? un : type === "igo" ? igo : type === "ngo" ? ngo : type === "news" ? news : type === "org" ? organisations : [];
   if(country && countries[country]) domains = countries[country];
   const restrictions = type === "gov"
     ? "(site:.gov OR site:.gov.uk OR site:.gov.au OR site:.gc.ca OR site:.gouv.fr OR site:.gov.in OR site:.gov.cn OR site:.go.jp)"
@@ -123,7 +123,11 @@ async function fetchLiveResults(q, type, country) {
   let results = null, engine = "SearXNG";
   try { results = await fetchSearxng(providerQuery); } catch(_) {}
   if(!results) {
-    try { results = await fetchBingHtml(q); engine = "Bing Search"; } catch(error) { throw error; }
+    try {
+      const categoryQuery = domains.length ? " ("+domains.map(domain=>"site:"+domain).join(" OR ")+")" : "";
+      const enhancedQuery = type === "org" ? q+" policy analysis organisation research institute" : q;
+      results = await fetchBingHtml(enhancedQuery+categoryQuery); engine = "Bing Search";
+    } catch(error) { throw error; }
   }
   const value = {results,engine};
   liveCache.set(key,{time:Date.now(),value});
@@ -134,8 +138,8 @@ async function fetchLiveResults(q, type, country) {
 const un = ["un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch","digitallibrary.un.org","unfccc.int","greenclimate.fund","un.org"];
 const igo = ["europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"];
 const ngo = ["icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org","freedomhouse.org","rsf.org","cpj.org","article19.org","cfr.org","chathamhouse.org","sipri.org"];
-const news = ["apnews.com","reuters.com","bbc.com","bbc.co.uk","aljazeera.com","cnn.com","nytimes.com","washingtonpost.com","theguardian.com","france24.com","dw.com","haaretz.com","timesofisrael.com","ynetnews.com","jerusalempost.com","israelnationalnews.com"];
-const organisations = ["carnegieendowment.org","brookings.edu","rand.org","foreignaffairs.com","chathamhouse.org","cfr.org","crisisgroup.org","sipri.org","icj-cij.org","icc-cpi.int"];
+const news = ["apnews.com","reuters.com","bbc.com","bbc.co.uk","aljazeera.com","cnn.com","nytimes.com","washingtonpost.com","theguardian.com","france24.com","dw.com","haaretz.com","timesofisrael.com","ynetnews.com","jerusalempost.com","israelnationalnews.com","npr.org","abcnews.go.com","cbsnews.com","nbcnews.com","pbs.org","voanews.com","thelocal.com","axios.com","politico.com","foreignpolicy.com","time.com","economist.com","bloomberg.com","guardian.co.uk","independent.co.uk","telegraph.co.uk","skynews.com"];
+const organisations = ["carnegieendowment.org","brookings.edu","rand.org","foreignaffairs.com","chathamhouse.org","cfr.org","crisisgroup.org","sipri.org","icj-cij.org","icc-cpi.int","stimson.org","csis.org","atlanticcouncil.org","pewresearch.org","cato.org","heritage.org","ecfr.eu","ispi.org","wilsoncenter.org","cgdev.org","unidir.org","giga-hamburg.de","kcl.ac.uk","refugeesinternational.org","middleeastmonitor.com","mondoweiss.net","iranintl.com","mei.edu","iiss.org","kasis.or.kr","cfr.org"];
 
 const countries = {
   "United States":["state.gov","usun.usmission.gov","whitehouse.gov"],
@@ -320,12 +324,10 @@ const server = http.createServer(async (request, response) => {
       if(results.length) {
         sendJson(response, 200, {results, engine:live.engine});
       } else {
-        const fallback = curatedFallback(q,type,country);
-        sendJson(response, 200, {results:fallback, engine:fallback.length ? "Verified source index" : live.engine});
+        sendJson(response, 200, {results:[], engine:live.engine});
       }
     } catch (error) {
-      const fallback = curatedFallback(q,type,country);
-      sendJson(response, 200, {results:fallback, engine:fallback.length ? "Verified source index" : "Live search unavailable"});
+      sendJson(response, 200, {results:[], engine:"Live search unavailable"});
     }
     return;
   }
