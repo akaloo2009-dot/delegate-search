@@ -184,7 +184,16 @@ async function fetchLiveResults(q, type, country) {
     try { results = await fetchVerifiedNewsRss(q); engine = "Verified news RSS"; } catch(_) {}
   }
   if(type === "all") {
-    try { const worksResults = await fetchOpenAlexWorks(q+countryText); if(worksResults.length) { results = worksResults; engine = "OpenAlex Works"; } } catch(_) {}
+    let combined=[];
+    try { const worksResults = await fetchOpenAlexWorks(q+countryText); combined=combined.concat(worksResults||[]); } catch(_) {}
+    if(country && countryRestriction) {
+      try { const googleCountry=await fetchGoogleHtml(q+" "+country+" official position statistics solutions problems"+countryRestriction); combined=combined.concat(googleCountry||[]); } catch(_) {}
+      try { const bingCountry=await fetchBingHtml(q+" "+country+" official position statistics solutions problems"+countryRestriction); combined=combined.concat(bingCountry||[]); } catch(_) {}
+    }
+    try { const googleGeneral=await fetchGoogleHtml(q+countryText+" climate emissions adaptation policy solutions problems -chatgpt -pinterest -facebook"); combined=combined.concat(googleGeneral||[]); } catch(_) {}
+    const unique=[];
+    for(const item of combined) if(!unique.some(existing=>existing.url===item.url)) unique.push(item);
+    if(unique.length) { results=unique.slice(0,20); engine="Live general and country sources"; }
   }
   if(type === "org") {
     try { const openAlexResults = await fetchOpenAlexOrganisations(q); if(openAlexResults.length) { results = openAlexResults; engine = "OpenAlex Organisations"; } } catch(_) {}
@@ -397,11 +406,11 @@ const server = http.createServer(async (request, response) => {
         sections.push("Selected country viewpoint: "+(country && countryItems.length ? countryItems.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
 
         const countryChosen = countryItems.length ? countryItems : chosen;
-        const numericEvidence=countryChosen.filter(item=>/\b[0-9]+(?:\.|,)?[0-9]*\b|percent|%|million|billion|tonnes|co2|ghg|emissions/i.test(item.text));
+        const numericEvidence=countryChosen.filter(item=>/\b[0-9]+(?:\.|,)?[0-9]*\b|percent|%|million|billion|tonnes|gigatonnes|co2|ghg|emissions|megawatt|kilowatt/i.test(item.text));
         sections.push("Country statistics: "+(country && numericEvidence.length ? numericEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
-        const solutionEvidence=countryChosen.filter(item=>/\b(policy|plan|action|programme|proposal|fund|target|adapt|mitigat|agreement|measure|initiative|solution|strategy|framework|roadmap|reduce|invest)\b/i.test(item.text));
+        const solutionEvidence=countryChosen.filter(item=>/\b(policy|plan|action|programme|proposal|fund|target|adapt|mitigat|agreement|measure|initiative|solution|strategy|framework|roadmap|reduce|invest|programme|net zero|solar|water|energy|transport|grid|carbon tax|pricing)\b/i.test(item.text));
         sections.push("Country solutions: "+(country && solutionEvidence.length ? solutionEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
-        const problemEvidence=countryChosen.filter(item=>/\b(problem|challenge|risk|barrier|gap|crisis|lack|shortage|concern|obstacle|dispute|vulnerab|sea-level|heat|flood|drought|water|energy)\b/i.test(item.text));
+        const problemEvidence=countryChosen.filter(item=>/\b(problem|challenge|risk|barrier|gap|crisis|lack|shortage|concern|obstacle|dispute|vulnerab|sea-level|heat|flood|drought|water|energy|cost|constraint|delay|adaptation|exposure)\b/i.test(item.text));
         sections.push("Country problems: "+(country && problemEvidence.length ? problemEvidence.map(item=>item.text+' ['+item.n+']').join(" ") : country ? "Not verified in these sources." : "Not needed for a general overview."));
 
         const generalQuote=chosen[0];
