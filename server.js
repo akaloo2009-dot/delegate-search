@@ -1,10 +1,41 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
 const searxngUrl = process.env.SEARXNG_URL || "http://127.0.0.1:8080";
+
+function loadCuratedIndex() {
+  try {
+    const code = fs.readFileSync(path.join(root,"sources-data.js"),"utf8")+"\n;globalThis.__SOURCE_INDEX=SOURCE_INDEX;";
+    const sandbox = {};
+    vm.runInNewContext(code,sandbox,{timeout:1000});
+    return Array.isArray(sandbox.__SOURCE_INDEX) ? sandbox.__SOURCE_INDEX : [];
+  } catch(_) { return []; }
+}
+
+const CURATED_INDEX = loadCuratedIndex();
+
+function curatedFallback(q, type, country) {
+  const stop = new Set(["the","a","an","of","and","or","for","to","in","on","is","are","with","about","from","what","how","why"]);
+  const terms = q.toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length>2 && !stop.has(word));
+  return CURATED_INDEX.map(row => {
+    const [title,url,snippet,tags=""] = row;
+    let host = "";
+    try { host = new URL(url).hostname.replace(/^www\./,""); } catch(_) { return null; }
+    const category = classify(host);
+    if(!category) return null;
+    if(type!=="all" && type!=="gov" && category!==type) return null;
+    if(type==="gov" && category!=="gov") return null;
+    if(country && !hostMatches(host,countries[country]||[])) return null;
+    const haystack = (title+" "+snippet+" "+tags+" "+host).toLowerCase();
+    let score = terms.reduce((total,term) => total+(haystack.includes(term)?1:0),0);
+    if(title.toLowerCase().includes(q.toLowerCase())) score += 4;
+    return score>0 ? {title,url,snippet,host,type:category,score} : null;
+  }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,20).map(({score,...result})=>result);
+}
 
 async function discoverPublicSearxng() {
   try {
@@ -178,9 +209,15 @@ const server = http.createServer(async (request, response) => {
         if (domains.length && !hostMatches(host, domains) && category !== "gov") return [];
         return [{title:result.title || host, url:result.url, snippet:result.content || "", host, type:category}];
       }).slice(0, 20);
-      sendJson(response, 200, {results, engine:live.engine});
+      if(results.length) {
+        sendJson(response, 200, {results, engine:live.engine});
+      } else {
+        const fallback = curatedFallback(q,type,country);
+        sendJson(response, 200, {results:fallback, engine:fallback.length ? "Verified source index" : live.engine});
+      }
     } catch (error) {
-      sendJson(response, 502, {error:"Live search unavailable", detail:error.message});
+      const fallback = curatedFallback(q,type,country);
+      sendJson(response, 200, {results:fallback, engine:fallback.length ? "Verified source index" : "Live search unavailable"});
     }
     return;
   }
