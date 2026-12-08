@@ -198,11 +198,12 @@ const server = http.createServer(async (request, response) => {
         const country = String(payload.country || "").trim();
         const countryLens = country ? " Pay particular attention to "+country+"'s official position, stated interests and public position in the sources, while keeping the general issue and other viewpoints separate." : "";
         const evidence = sources.map((source,n) => `[${n+1}] ${source.title||source.host||"Source"}\n${source.url||""}\n${source.snippet||""}`).join("\n\n");
+        const countryQuotationRule = country ? " Include two clearly separated supporting quotations: one general, institutional or news quotation for the issue, and one official quotation from "+country+" if an official source is present. Label each as general evidence or "+country+" official position. If no official "+country+" quotation is available, say that directly and do not invent one." : " Include one or two short supporting quotations from the most relevant institutional sources, and label the source and type clearly.";
 
         if(!process.env.AI_API_KEY || !process.env.AI_API_URL) {
           try {
-            const prompt = "You are Delegate's MUN research writer. Produce a full, well-written and useful answer that looks like a natural encyclopedia-style overview, not a bullet list or a short snippet. Use several substantial paragraphs, including small explanatory sentences, medium analytical sentences and some longer diplomatic analysis. Begin with a direct answer to the exact question. Then explain the issue, its legal or policy context, the major positions, relevant facts, caveats and possible delegate implications. Use only the supplied verified sources: UN, government, official news, intergovernmental organisations and reputable NGOs or research organisations. Do not invent facts, citations, statistics or quotations. Use numbered citations such as [1], [2] and [3] immediately after the claims they support. Clearly distinguish official government positions from independent analysis. If sources disagree, explain the disagreement rather than forcing consensus. If the evidence is incomplete, say exactly what it does not establish. Keep the answer detailed enough for a delegate to use in a position paper or speech, while remaining neutral and readable.\n\nQuestion: "+question+"\nCountry position lens: "+(country||"No country selected")+"."+countryLens+"\n\nVerified sources:\n"+evidence;
-            const aiResponse = await fetch("https://text.pollinations.ai/"+encodeURIComponent(prompt),{headers:{"User-Agent":"Delegate-Research","Accept":"text/plain"},signal:AbortSignal.timeout(25000)});
+            const prompt = "You are Delegate's MUN research writer. Produce a full, well-written and useful answer that looks like a natural encyclopedia-style overview, not a bullet list or a short snippet. Use several substantial paragraphs, including small explanatory sentences, medium analytical sentences and some longer diplomatic analysis. Begin with a direct answer to the exact question. Then explain the issue, its legal or policy context, the major positions, relevant facts, caveats and possible delegate implications. Use only the supplied verified sources: UN, government, official news, intergovernmental organisations and reputable NGOs or research organisations. Do not invent facts, citations, statistics or quotations. Use numbered citations such as [1], [2] and [3] immediately after the claims they support. Clearly distinguish official government positions from independent analysis. If sources disagree, explain the disagreement rather than forcing consensus. If the evidence is incomplete, say exactly what it does not establish. Keep the answer detailed enough for a delegate to use in a position paper or speech, while remaining neutral and readable.\n\nQuestion: "+question+"\nCountry position lens: "+(country||"No country selected")+"."+countryLens+""+countryQuotationRule+"\n\nVerified sources:\n"+evidence;
+            const aiResponse = await fetch("https://text.pollinations.ai/"+encodeURIComponent(prompt+"\n\nAfter the overview, include a separate short section called 'Supporting quotations'. Give one short quotation or exact summary from general verified evidence [source number], and, if a source from the selected country is available, one short quotation or exact summary of that country's official position [source number]. If no official country source is available, state that explicitly. Do not fabricate quotation marks or wording."),{headers:{"User-Agent":"Delegate-Research","Accept":"text/plain"},signal:AbortSignal.timeout(25000)});
             if(aiResponse.ok) {
               const answer = (await aiResponse.text()).trim();
               if(answer.length>120) return sendJson(response,200,{answer,evidenceMode:"AI grounded in provided sources"});
@@ -295,7 +296,7 @@ const server = http.createServer(async (request, response) => {
     const country = url.searchParams.get("country") || "";
     if (!q) return sendJson(response, 400, {error:"Search query is required"});
 
-    let domains = type === "un" ? un : type === "igo" ? igo : type === "ngo" ? ngo : [];
+    let domains = type === "un" ? un : type === "igo" ? igo : type === "ngo" ? ngo : type === "news" ? news : type === "org" ? organisations : [];
     if (country && countries[country]) domains = countries[country];
 
     try {
@@ -312,8 +313,8 @@ const server = http.createServer(async (request, response) => {
         if (terms.length && !terms.some(term => searchable.includes(term))) return [];
         if (type !== "all" && type !== "gov" && category !== type) return [];
         if (type === "gov" && category !== "gov") return [];
-        if (country && !hostMatches(host, countries[country] || [])) return [];
-        if (domains.length && !hostMatches(host, domains) && category !== "gov") return [];
+        if (country && type === "gov" && !hostMatches(host, countries[country] || [])) return [];
+        if (domains.length && type !== "all" && type !== "gov" && !hostMatches(host, domains) && category !== type) return [];
         return [{title:result.title || host, url:result.url, snippet:result.content || "", host, type:category}];
       }).slice(0, 20);
       if(results.length) {

@@ -29,9 +29,10 @@
       <button class="chip" data-type="news" aria-pressed="false">News</button>
       <button class="chip" data-type="org" aria-pressed="false">Organisations</button>
       <button class="chip" id="savedBtn" type="button">★ Saved (<span id="savedCount">0</span>)</button>
-      <select id="country" aria-label="Country position">
-        <option value="">Any country</option>
-      </select>
+      <label class="country-control" title="Choose the delegation whose official viewpoint should be included"><span>Representing</span><select id="country" aria-label="Country viewpoint">
+        <option value="">Any country / General overview</option>
+      </select></label>
+      <p class="country-help" id="countryHelp">Select a country to add that delegation's official position to the general overview.</p>
     </div>
   </div>
 </header>
@@ -255,20 +256,7 @@ async function search(q){
   $("notice").innerHTML = "";
   $("queryLine").hidden=false;
   $("queryLine").innerHTML='<span>Your question</span><p>'+esc(q)+'</p>';
-  $("liveSearchSlot").innerHTML = '<div class="answer-loading" role="status"><span class="loader" aria-hidden="true"></span><div><b>Preparing your overview</b><small>Checking verified sources and building a useful committee response.</small></div></div><p class="ai-warning">AI-generated summaries can contain errors. Verify important facts and quotations against the linked sources.</p>';
-  const t = toks(q), phrase = q.toLowerCase().trim();
-  const ex = [...new Set(t.flatMap(w => SYN[w] || []))].filter(w => !t.includes(w));
-  const items = SOURCE_INDEX.map(([title,url,snippet,tags]) => {
-    const host = new URL(url).hostname;
-    const T = toks(title), G = toks(tags), S = toks(snippet), H = toks(host.replace(/\./g," "));
-    let score = 0, hit = 0;
-    t.forEach(w => { let s = 0; if(has(T,w)) s+=3; if(has(G,w)) s+=2; if(has(S,w)) s+=1; if(has(H,w)) s+=1; if(s) hit++; score += s; });
-    ex.forEach(w => { if(has(T,w)||has(G,w)) score+=.7; else if(has(S,w)) score+=.3; });
-    if(t.length>1 && hit===t.length) score += 3;
-    if(phrase.length>3 && title.toLowerCase().includes(phrase)) score += 4;
-    return {title,url,snippet,tags,host,score};
-  }).filter(i => i.score>0).sort((a,b) => b.score-a.score);
-  render(items);
+  $("liveSearchSlot").innerHTML = '<div class="answer-loading" role="status"><span class="loader" aria-hidden="true"></span><div><b>Preparing your overview</b><small>Searching verified sources and building a committee-ready response.</small></div></div><p class="ai-warning">AI-generated summaries can contain errors. Verify important facts and quotations against the linked sources.</p>';
   liveSearch(q);
 }
 
@@ -319,7 +307,7 @@ function buildLiveOverview(items, query){
   ).join("");
 
   return '<section class="answer-overview" aria-labelledby="answer-title">'+
-    '<div class="answer-heading"><div><h2 id="answer-title">Answer: '+esc(query)+'</h2></div><span class="answer-count">'+excerpts.length+' sources</span></div>'+ 
+    '<div class="answer-heading"><div><h2 id="answer-title">Answer: '+esc(query)+'</h2>'+($('country').value ? '<p class="country-lens"><b>Country viewpoint:</b> '+esc($('country').value)+'</p>' : '<p class="country-lens"><b>Country viewpoint:</b> None selected</p>')+'</div><span class="answer-count">'+excerpts.length+' sources</span></div>'+ 
     '<div class="answer-body"><div class="answer-prose" id="liveAnswerText">'+summaryParagraph+contextParagraph+committeeParagraph+'</div></div>'+ 
     '<div class="source-divider"><span>Supporting sources</span><span>'+uniqueHosts.length+' verified website'+(uniqueHosts.length===1?'':'s')+'</span></div>'+ 
     '<div class="answer-sources">'+sources+'</div>'+ 
@@ -376,7 +364,6 @@ function render(items){
   let list = items.map(i => ({...i, type: classify(i.host)})).filter(i => i.type);
   if(activeType !== "all") list = list.filter(i => i.type === activeType);
   const country = $("country").value;
-  if(country) list = list.filter(i => COUNTRIES[country].some(d => i.host===d || i.host.endsWith("."+d)));
   list.forEach((i,n) => i.n = n+1);
   $("stats").innerHTML = list.length ? list.length+' verified result'+(list.length>1?'s':'')+' <span class="hint">New to citations? <button class="linkbtn" data-help>What are APA and MLA?</button></span>' : "";
   if(!list.length){
