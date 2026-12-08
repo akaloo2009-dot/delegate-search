@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delegate – verified search for MUN</title>
+<meta name="claude:search" content="Delegate is a Google-style search engine for Model United Nations delegates. It limits results to verified sources such as UN bodies, government sites, intergovernmental organisations and NGOs like the Red Cross. The look is light, clean and modern with blue accents, and it has pages for how it works, about, organisation and contact. Similar to a curated research search tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F9FC; --card:#FFFFFF; --ink:#16233B; --muted:#5B6B85; --line:#E1E8F2;
+  --blue:#2D6CDF; --blue-soft:#E7EFFD;
+  --un:#2D6CDF; --gov:#1E8E6B; --igo:#7A55D6; --ngo:#D9622B;
+  --un-bg:#E7EFFD; --gov-bg:#E2F5EE; --igo-bg:#EEE8FB; --ngo-bg:#FDEBE2;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;line-height:1.5}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+
+/* Home state: centered like a classic search page */
+.hero{padding:9vh 0 24px;text-align:center;transition:padding .25s ease}
+body.searched .hero{padding:24px 0 8px;text-align:left;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.logo{font-size:clamp(2.6rem,8vw,4rem);font-weight:800;letter-spacing:-.04em;margin:0}
+.logo span{color:var(--blue)}
+body.searched .logo{font-size:1.7rem}
+.tag{color:var(--muted);margin:6px 0 28px}
+body.searched .tag{display:none}
+.searchbox{flex:1;min-width:260px}
+.field{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 22px;box-shadow:0 6px 24px rgba(45,108,223,.08);transition:box-shadow .2s,border-color .2s}
+.field:focus-within{border-color:var(--blue);box-shadow:0 8px 28px rgba(45,108,223,.18)}
+.field input{flex:1;border:0;background:none;font:inherit;font-size:1.05rem;color:var(--ink);padding:12px 0;min-width:0}
+.field input:focus-visible{outline:none}
+.field button{border:0;background:var(--blue);color:#fff;font:inherit;font-weight:600;padding:12px 26px;border-radius:999px;cursor:pointer}
+.field button:hover{background:#2358B8}
+
+.filters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px;align-items:center}
+body.searched .filters{justify-content:flex-start}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.88rem;font-weight:500;padding:7px 14px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue);color:var(--blue);font-weight:600}
+select{font:inherit;font-size:.88rem;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px}
+
+.notice{background:#FFF8E6;border:1px solid #F3E2AE;color:#6B5310;border-radius:12px;padding:10px 14px;font-size:.88rem;margin:16px 0}
+.stats{color:var(--muted);font-size:.85rem;margin:18px 0 6px}
+
+.result{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}
+.badge{font-weight:600;font-size:.76rem;padding:2px 10px;border-radius:999px}
+.b-un{background:var(--un-bg);color:var(--un)} .b-gov{background:var(--gov-bg);color:var(--gov)}
+.b-igo{background:var(--igo-bg);color:var(--igo)} .b-ngo{background:var(--ngo-bg);color:var(--ngo)}
+.result h3{margin:6px 0 4px;font-size:1.12rem;font-weight:600;line-height:1.35}
+.result h3 a{color:#1B4FB8;text-decoration:none}
+.result h3 a:hover{text-decoration:underline}
+.result p{margin:0;color:#34425B;font-size:.94rem}
+.note{font-size:.8rem;color:var(--muted);margin-top:8px}
+.actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.actions button{font:inherit;font-size:.8rem;font-weight:500;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:5px 12px;border-radius:8px;cursor:pointer}
+.actions button:hover{border-color:var(--blue);color:var(--blue)}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+footer{color:var(--muted);font-size:.8rem;text-align:center;padding:40px 20px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;font-size:.88rem;opacity:0;pointer-events:none;transition:.2s}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Navigation + footer */
+.nav{background:rgba(255,255,255,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.nav .in{max-width:1040px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.nav .brand{font-weight:800;letter-spacing:-.03em;font-size:1.15rem;text-decoration:none}
+.nav .brand span{color:var(--blue)}
+.nav ul{list-style:none;margin:0 0 0 auto;padding:0;display:flex;gap:4px;flex-wrap:wrap}
+.nav a.l{text-decoration:none;font-size:.9rem;font-weight:500;color:var(--muted);padding:6px 12px;border-radius:999px}
+.nav a.l:hover{color:var(--ink);background:var(--bg)}
+.nav a.l[aria-current="page"]{color:var(--blue);background:var(--blue-soft);font-weight:600}
+.fgrid{max-width:1040px;margin:0 auto;padding:36px 20px 8px;display:flex;gap:40px;flex-wrap:wrap;justify-content:space-between;text-align:left;border-top:1px solid var(--line)}
+.fgrid a{display:block;text-decoration:none;color:var(--muted);padding:2px 0}
+.fgrid a:hover{color:var(--blue)}
+.fgrid b{display:block;margin-bottom:6px;color:var(--ink);font-size:.9rem}
+.sub{padding-bottom:20px;margin:0}
+footer{margin-top:50px}
+
+/* Home extras */
+.wide{max-width:1040px}
+.try{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0 40px}
+.try span{color:var(--muted);font-size:.88rem;align-self:center}
+.sec-title{font-size:1.3rem;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+.sec-sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.src{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.src h3{margin:8px 0 8px;font-size:1rem}
+.src ul{list-style:none;margin:0;padding:0}
+.src li{padding:3px 0;font-size:.9rem}
+.src a{color:#1B4FB8;text-decoration:none}
+.src a:hover{text-decoration:underline}
+body.searched #home-extra{display:none}
+
+/* Subpages */
+.page{max-width:760px;margin:0 auto;padding:56px 20px 0}
+.page h1{font-size:clamp(2rem,5vw,2.8rem);font-weight:800;letter-spacing:-.035em;line-height:1.1;margin:0 0 12px}
+.page .lead{font-size:1.15rem;color:var(--muted);margin:0 0 32px}
+.page h2{font-size:1.25rem;margin:36px 0 8px;letter-spacing:-.01em}
+.page p,.page li{color:#34425B}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px 16px 64px;margin:12px 0;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:18px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--blue-soft);color:var(--blue);font-weight:800;display:grid;place-items:center}
+.steps b{display:block;color:var(--ink)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.92rem}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--bg);font-weight:600}
+tr:last-child td{border-bottom:0}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.person{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.avatar{width:48px;height:48px;border-radius:50%;background:var(--blue-soft);color:var(--blue);font-weight:800;display:grid;place-items:center;margin-bottom:10px}
+.person b{display:block}.person span{color:var(--muted);font-size:.88rem}
+.cform{display:grid;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.cform label{font-weight:600;font-size:.9rem;display:grid;gap:6px}
+.cform input,.cform textarea,.cform select{font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+.cform textarea{min-height:130px;resize:vertical}
+.cform button{justify-self:start;border:0;background:var(--blue);color:#fff;font:inherit;font-weight:600;padding:12px 26px;border-radius:999px;cursor:pointer}
+.cform button:hover{background:#2358B8}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:8px 0}
+.faq summary{cursor:pointer;font-weight:600}
+
+:root{box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:var(--bg)}
+[hidden]{display:none!important}
+.nav{top:env(safe-area-inset-top,0px)}
+</style></head>
+<body><nav class="nav" aria-label="Main"><div class="in"><a class="brand" href="#home">Dele<span>gate</span></a><ul><li><a class="l" href="#home">Home</a></li><li><a class="l" href="#how-it-works">How it works</a></li><li><a class="l" href="#about">About us</a></li><li><a class="l" href="#organisation">Our organisation</a></li><li><a class="l" href="#contact">Contact us</a></li></ul></div></nav><div id="v-home"><header class="wrap hero">
+  <div>
+    <h1 class="logo">Dele<span>gate</span></h1>
+    <p class="tag">Search only verified sources: UN bodies, governments and trusted organisations.</p>
+  </div>
+  <div class="searchbox">
+    <form class="field" id="form" role="search">
+      <input id="q" type="search" placeholder="e.g. climate refugees resolution" aria-label="Search" autocomplete="off" autofocus>
+      <button type="submit">Search</button>
+    </form>
+    <div class="filters" id="filters">
+      <button class="chip" data-type="all" aria-pressed="true">All sources</button>
+      <button class="chip" data-type="un" aria-pressed="false">UN</button>
+      <button class="chip" data-type="gov" aria-pressed="false">Government</button>
+      <button class="chip" data-type="igo" aria-pressed="false">Intergovernmental</button>
+      <button class="chip" data-type="ngo" aria-pressed="false">NGO</button>
+      <select id="country" aria-label="Country position">
+        <option value="">Any country</option>
+      </select>
+      <select id="doctype" aria-label="Document type">
+        <option value="">Any format</option>
+        <option value="pdf">PDF (reports, resolutions)</option>
+        <option value="docx">Word document</option>
+      </select>
+      <select id="date" aria-label="Date">
+        <option value="">Any time</option>
+        <option value="m1">Past month</option>
+        <option value="y1">Past year</option>
+        <option value="y2">Past 2 years</option>
+        <option value="y5">Past 5 years</option>
+      </select>
+    </div>
+  </div>
+</header><main class="wrap wide">
+  <div id="notice"></div>
+  <div class="stats" id="stats"></div>
+  <div id="results"></div>
+
+  <section id="home-extra">
+    <div class="try"><span>Try:</span>
+      <button class="chip" data-q="Security Council resolution on climate">Security Council &amp; climate</button>
+      <button class="chip" data-q="refugee rights international law">Refugee rights</button>
+      <button class="chip" data-q="nuclear non-proliferation treaty">Nuclear non-proliferation</button>
+      <button class="chip" data-q="universal health coverage">Universal health coverage</button>
+    </div>
+    <h2 class="sec-title">Trusted sources, all in one place</h2>
+    <p class="sec-sub">Every result comes from sites like these.</p>
+    <div class="grid">
+      <div class="src"><span class="badge b-un">UN</span><h3>United Nations</h3><ul>
+        <li><a href="https://www.un.org" target="_blank" rel="noopener">United Nations</a></li>
+        <li><a href="https://digitallibrary.un.org" target="_blank" rel="noopener">UN Digital Library</a></li>
+        <li><a href="https://www.ohchr.org" target="_blank" rel="noopener">OHCHR, Human Rights</a></li>
+        <li><a href="https://www.unhcr.org" target="_blank" rel="noopener">UNHCR, Refugees</a></li>
+        <li><a href="https://www.who.int" target="_blank" rel="noopener">World Health Organization</a></li></ul></div>
+      <div class="src"><span class="badge b-gov">Government</span><h3>Official positions</h3><ul>
+        <li><a href="https://www.state.gov" target="_blank" rel="noopener">US Department of State</a></li>
+        <li><a href="https://www.gov.uk" target="_blank" rel="noopener">UK Government</a></li>
+        <li><a href="https://www.mea.gov.in" target="_blank" rel="noopener">India, Ministry of External Affairs</a></li>
+        <li><a href="https://www.kln.gov.my" target="_blank" rel="noopener">Malaysia, Foreign Ministry</a></li>
+        <li><a href="https://www.mofa.go.jp/" target="_blank" rel="noopener">Japan, Foreign Ministry</a></li></ul></div>
+      <div class="src"><span class="badge b-igo">Intergovernmental</span><h3>Blocs and treaties</h3><ul>
+        <li><a href="https://european-union.europa.eu" target="_blank" rel="noopener">European Union</a></li>
+        <li><a href="https://www.nato.int" target="_blank" rel="noopener">NATO</a></li>
+        <li><a href="https://asean.org" target="_blank" rel="noopener">ASEAN</a></li>
+        <li><a href="https://au.int" target="_blank" rel="noopener">African Union</a></li>
+        <li><a href="https://www.oecd.org" target="_blank" rel="noopener">OECD</a></li></ul></div>
+      <div class="src"><span class="badge b-ngo">NGO</span><h3>Independent organisations</h3><ul>
+        <li><a href="https://www.icrc.org" target="_blank" rel="noopener">Red Cross (ICRC)</a></li>
+        <li><a href="https://www.amnesty.org" target="_blank" rel="noopener">Amnesty International</a></li>
+        <li><a href="https://www.hrw.org" target="_blank" rel="noopener">Human Rights Watch</a></li>
+        <li><a href="https://www.msf.org" target="_blank" rel="noopener">Doctors Without Borders</a></li>
+        <li><a href="https://www.crisisgroup.org" target="_blank" rel="noopener">International Crisis Group</a></li></ul></div>
+    </div>
+  </section>
+</main></div><main class="page" id="v-how-it-works" hidden><h1>How Delegate works</h1>
+<p class="lead">A search engine that only shows sources a chair would accept.</p>
+<ol class="steps">
+<li><b>You search</b>Type a topic, a resolution number or a country&rsquo;s name plus an issue.</li>
+<li><b>We restrict the results</b>Every query is limited to our whitelist of UN bodies, government websites, intergovernmental organisations and established NGOs. Anything else is dropped.</li>
+<li><b>Each result is labelled</b>A badge shows whether it is UN, Government, Intergovernmental or NGO, so you know what kind of claim you are reading.</li>
+<li><b>You filter and cite</b>Narrow by country, format or date, then copy an APA or MLA citation in one click.</li>
+</ol>
+<h2>What the labels mean</h2>
+<table><tr><th>Label</th><th>Examples</th><th>Use it for</th></tr>
+<tr><td><span class="badge b-un">UN</span></td><td>un.org, ohchr.org, unhcr.org, who.int</td><td>Resolutions, treaties, official data and reports</td></tr>
+<tr><td><span class="badge b-gov">Government</span></td><td>state.gov, gov.uk, mea.gov.in, gov.my</td><td>Your country&rsquo;s official stance and statements</td></tr>
+<tr><td><span class="badge b-igo">Intergovernmental</span></td><td>europa.eu, nato.int, oecd.org, au.int</td><td>Regional and bloc positions, joint declarations</td></tr>
+<tr><td><span class="badge b-ngo">NGO</span></td><td>icrc.org, amnesty.org, msf.org</td><td>Field evidence, humanitarian law, independent analysis</td></tr></table>
+<h2>Frequently asked questions</h2>
+<div class="faq">
+<details><summary>Why can&rsquo;t I find news articles?</summary><p>News sites are not on the whitelist because their reliability varies. Use news to find leads, then confirm in a primary source here.</p></details>
+<details><summary>Is a government source always reliable?</summary><p>It is reliable for what that government says. It is not neutral on disputed topics, so pair it with UN or NGO sources.</p></details>
+<details><summary>Can I suggest a source to add?</summary><p>Yes. Use the <a href="#contact">contact page</a> and choose &ldquo;Suggest a source&rdquo;.</p></details>
+</div></main><main class="page" id="v-about" hidden><h1>Research you can put in a position paper</h1>
+<p class="lead">Delegate started with a simple problem: MUN prep time disappears into checking whether a website can be trusted.</p>
+<h2>Our mission</h2>
+<p>We make it fast to find credible, citable material, so delegates spend their time on strategy and debate instead of source hunting.</p>
+<h2>Who it is for</h2>
+<p>Delegates, chairs and advisors at any level, from a first conference to an international one.</p>
+<h2>What we believe</h2>
+<div class="team">
+<div class="person"><b>Verified first</b><span>If a site is not on the whitelist, it does not appear.</span></div>
+<div class="person"><b>Honest labels</b><span>We show what kind of source it is, including when it speaks for a government.</span></div>
+<div class="person"><b>Free to use</b><span>No account, no ads and no tracking of what you research.</span></div>
+</div></main><main class="page" id="v-organisation" hidden><h1>Our organisation</h1>
+<p class="lead">A small student-run team. Replace the details below with your own.</p>
+<h2>The team</h2>
+<div class="team">
+<div class="person"><div class="avatar">YN</div><b>Your Name</b><span>Founder and developer</span></div>
+<div class="person"><div class="avatar">AB</div><b>Team member</b><span>Source research and vetting</span></div>
+<div class="person"><div class="avatar">CD</div><b>Team member</b><span>Design and outreach</span></div>
+</div>
+<h2>How we choose sources</h2>
+<p>A site joins the whitelist only if it is an official body (UN agency, government or intergovernmental organisation) or an established NGO with a public record of transparency and independent oversight.</p>
+<h2>Source review</h2>
+<p>We review the list each term, remove dead or changed domains, and add requests from users after checking them against the criteria above.</p>
+<h2>Partners</h2>
+<p>We are looking for MUN societies and schools to help us test and grow the whitelist. <a href="#contact">Get in touch</a>.</p></main><main class="page" id="v-contact" hidden><h1>Contact us</h1>
+<p class="lead">Questions, corrections or a source we should add? Send us a note.</p>
+<form class="cform" id="cf">
+<label>Your name<input name="n" required></label>
+<label>Your email<input name="e" type="email" required></label>
+<label>Topic<select name="t"><option>Suggest a source</option><option>Report a problem</option><option>Partnership or MUN society</option><option>Something else</option></select></label>
+<label>Message<textarea name="m" required></textarea></label>
+<button type="submit">Send message</button>
+</form>
+<p style="margin-top:14px;font-size:.88rem;color:var(--muted)">This opens your email app with the message filled in. Replace <b>hello@example.com</b> with your real address in <code>contact.html</code>.</p>
+<script>
+document.getElementById("cf").addEventListener("submit",function(e){e.preventDefault();var f=e.target;
+location.href="mailto:hello@example.com?subject="+encodeURIComponent("[Delegate] "+f.t.value)+"&body="+encodeURIComponent(f.m.value+"\n\nFrom: "+f.n.value+" ("+f.e.value+")");});
+</script></main><footer>
+<div class="fgrid">
+<div><b>Delegate</b><span style="color:var(--muted);font-size:.88rem">Verified research for<br>Model United Nations.</span></div>
+<div><b>Explore</b><a href="#home">Search</a><a href="#how-it-works">How it works</a></div>
+<div><b>About</b><a href="#about">About us</a><a href="#organisation">Our organisation</a><a href="#contact">Contact us</a></div>
+<div><b>Good to know</b><span style="color:var(--muted);font-size:.88rem;display:block;max-width:260px">Government sites show official positions, not neutral fact. Cross-check with UN and NGO sources.</span></div>
+</div>
+<p style="margin:24px 0 0">&copy; 2026 Delegate. An independent student resource, not affiliated with the United Nations.</p>
+</footer><script>
+/* ============ SETTINGS: edit these ============ */
+const API_KEY = "";   // Google Programmable Search API key (leave empty for demo mode)
+const CX      = "";   // Your search engine ID
+/* ============================================== */
+
+const TYPES = {
+  un:  {label:"UN",                 cls:"b-un"},
+  gov: {label:"Government",         cls:"b-gov"},
+  igo: {label:"Intergovernmental",  cls:"b-igo"},
+  ngo: {label:"NGO",                cls:"b-ngo"}
+};
+
+/* Whitelist. Add or remove domains freely. */
+const SOURCES = {
+  un:  ["un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch"],
+  igo: ["europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"],
+  ngo: ["icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org"]
+};
+/* Government domains are matched by pattern */
+const GOV_RE = /(^|\.)(gov|gob|gouv|go|govt|gv)(\.[a-z]{2,3})?$|(^|\.)gov\.[a-z]{2,3}$|(^|\.)go\.[a-z]{2}$|(^|\.)gc\.ca$|(^|\.)bund\.de$|(^|\.)bundesregierung\.de$|(^|\.)gouvernement\.fr$|(^|\.)diplomatie\.gouv\.fr$|(^|\.)mfa\.[a-z.]+$/;
+
+/* Country position search: domain endings of each country's official sites */
+const COUNTRIES = {
+  "United States":["state.gov","usun.usmission.gov","whitehouse.gov"],
+  "United Kingdom":["gov.uk"],
+  "India":["gov.in","mea.gov.in","nic.in"],
+  "China":["gov.cn","fmprc.gov.cn","mfa.gov.cn"],
+  "Russia":["mid.ru","kremlin.ru","government.ru"],
+  "France":["gouv.fr","diplomatie.gouv.fr"],
+  "Germany":["bundesregierung.de","auswaertiges-amt.de"],
+  "Japan":["go.jp","mofa.go.jp"],
+  "Brazil":["gov.br"],
+  "Australia":["gov.au","dfat.gov.au"],
+  "Canada":["gc.ca","canada.ca"],
+  "Malaysia":["gov.my","kln.gov.my"],
+  "Indonesia":["go.id","kemlu.go.id"],
+  "Turkey":["gov.tr","mfa.gov.tr"],
+  "South Africa":["gov.za","dirco.gov.za"],
+  "Argentina":["gob.ar","cancilleria.gob.ar"],
+  "Bangladesh":["gov.bd","mofa.gov.bd"],
+  "Egypt":["gov.eg","mfa.gov.eg"],
+  "Ethiopia":["gov.et","mfa.gov.et"],
+  "Iran":["mfa.ir","president.ir"],
+  "Israel":["gov.il","mfa.gov.il"],
+  "Italy":["governo.it","esteri.it"],
+  "Kenya":["go.ke","mfa.go.ke"],
+  "Mexico":["gob.mx","sre.gob.mx"],
+  "Netherlands":["government.nl","rijksoverheid.nl"],
+  "New Zealand":["govt.nz","mfat.govt.nz"],
+  "Nigeria":["gov.ng","foreignaffairs.gov.ng"],
+  "Pakistan":["gov.pk","mofa.gov.pk"],
+  "Philippines":["gov.ph","dfa.gov.ph"],
+  "Saudi Arabia":["gov.sa","mofa.gov.sa"],
+  "Singapore":["gov.sg","mfa.gov.sg"],
+  "South Korea":["go.kr","mofa.go.kr"],
+  "Spain":["gob.es","exteriores.gob.es"],
+  "Sweden":["government.se","regeringen.se"],
+  "Switzerland":["admin.ch","eda.admin.ch"],
+  "Thailand":["go.th","mfa.go.th"],
+  "Ukraine":["gov.ua","mfa.gov.ua"],
+  "United Arab Emirates":["gov.ae","mofa.gov.ae"],
+  "Vietnam":["gov.vn","mofa.gov.vn"]
+};
+
+const $ = id => document.getElementById(id);
+let activeType = "all";
+let lastQuery = "";
+
+Object.keys(COUNTRIES).sort().forEach(c=>{
+  const o = document.createElement("option"); o.value = c; o.textContent = c; $("country").appendChild(o);
+});
+
+function classify(host){
+  host = host.replace(/^www\./,"");
+  for(const t of ["un","igo","ngo"]){
+    if(SOURCES[t].some(d => host === d || host.endsWith("."+d))) return t;
+  }
+  if(GOV_RE.test(host)) return "gov";
+  return null; // not verified, will be dropped
+}
+
+function domainsFor(){
+  const country = $("country").value;
+  if(country) return COUNTRIES[country];
+  if(activeType === "gov") return null;               // pattern based, handled by query below
+  if(activeType !== "all") return SOURCES[activeType];
+  return [].concat(SOURCES.un, SOURCES.igo, SOURCES.ngo);
+}
+
+function buildQuery(q){
+  const doms = domainsFor();
+  if(doms) return q + " (" + doms.map(d => "site:"+d).join(" OR ") + ")";
+  // Government filter: common government suffixes
+  return q + " (site:.gov OR site:.gov.uk OR site:.gov.au OR site:.go.jp OR site:.gov.in OR site:.gov.my OR site:.gc.ca OR site:.gouv.fr OR site:.gov.br OR site:.gov.cn OR site:.gov.za OR site:.go.id)";
+}
+
+async function search(q){
+  lastQuery = q;
+  document.body.classList.add("searched");
+  $("results").innerHTML = '<div class="empty">Searching verified sources…</div>';
+  $("notice").innerHTML = ""; $("stats").textContent = "";
+  let items;
+
+  if(!API_KEY || !CX){
+    $("notice").innerHTML = '<div class="notice"><b>Demo mode.</b> These are sample results. Add your API key and search engine ID at the top of the script to search for real.</div>';
+    items = demoResults();
+  } else {
+    try{
+      const url = "https://www.googleapis.com/customsearch/v1?key="+encodeURIComponent(API_KEY)+"&cx="+encodeURIComponent(CX)+"&num=10"+($("doctype").value?"&fileType="+$("doctype").value:"")+($("date").value?"&dateRestrict="+$("date").value:"")+"&q="+encodeURIComponent(buildQuery(q));
+      const res = await fetch(url);
+      if(!res.ok) throw new Error("Search service returned "+res.status+". Check your key, search engine ID and quota.");
+      const data = await res.json();
+      items = (data.items||[]).map(it => ({title:it.title, url:it.link, snippet:it.snippet||"", host:new URL(it.link).hostname, date:(it.pagemap&&it.pagemap.metatags&&it.pagemap.metatags[0]["article:published_time"])||""}));
+    }catch(e){
+      $("results").innerHTML = "";
+      $("notice").innerHTML = '<div class="notice">'+e.message+'</div>';
+      return;
+    }
+  }
+  render(items);
+}
+
+function render(items){
+  // Safety net: keep only whitelisted results, then apply type filter
+  let list = items.map(i => ({...i, type: classify(i.host)})).filter(i => i.type);
+  if(activeType !== "all") list = list.filter(i => i.type === activeType);
+  const country = $("country").value;
+  if(country) list = list.filter(i => COUNTRIES[country].some(d => i.host.endsWith(d)));
+
+  $("stats").textContent = list.length ? list.length+" verified result"+(list.length>1?"s":"") : "";
+  if(!list.length){
+    $("results").innerHTML = '<div class="empty">No verified results for this search.<br>Try broader keywords or switch to All sources.</div>';
+    return;
+  }
+  $("results").innerHTML = "";
+  list.forEach(i => {
+    const t = TYPES[i.type];
+    const el = document.createElement("article");
+    el.className = "result";
+    el.innerHTML =
+      '<div class="meta"><span class="badge '+t.cls+'">'+t.label+'</span><span>'+esc(i.host.replace(/^www\./,""))+'</span></div>'+
+      '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3>'+
+      '<p>'+esc(i.snippet)+'</p>'+
+      (i.type==="gov" ? '<div class="note">Official government source. Shows that country’s stated position.</div>' : '')+
+      '<div class="actions"><button data-f="apa">Copy APA</button><button data-f="mla">Copy MLA</button><button data-f="link">Copy link</button></div>';
+    el.querySelector(".actions").addEventListener("click", e => {
+      const f = e.target.dataset.f; if(f) copy(cite(i,f));
+    });
+    $("results").appendChild(el);
+  });
+}
+
+function cite(i,f){
+  const org = i.host.replace(/^www\./,"");
+  const d = new Date();
+  const acc = d.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});
+  if(f==="link") return i.url;
+  if(f==="apa") return org+". (n.d.). "+i.title+". Retrieved "+acc+", from "+i.url;
+  return '"'+i.title+'." '+org+", "+i.url+". Accessed "+d.getDate()+" "+d.toLocaleDateString("en-GB",{month:"short"})+" "+d.getFullYear()+".";
+}
+
+function copy(text){
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(()=>toast("Copied")).catch(()=>toast("Copy failed. Select the text manually."));
+}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function demoResults(){
+  return [
+    {title:"Resolutions adopted by the General Assembly",url:"https://www.un.org/en/ga/",host:"www.un.org",snippet:"Official records and resolutions adopted by the UN General Assembly, by session and year."},
+    {title:"Refugees and migrants: global overview",url:"https://www.unhcr.org/",host:"www.unhcr.org",snippet:"UNHCR data, reports and guidance on forced displacement worldwide."},
+    {title:"Statement by the Permanent Representative",url:"https://www.state.gov/",host:"www.state.gov",snippet:"Official statements and policy positions published by the US Department of State."},
+    {title:"International humanitarian law: key texts",url:"https://www.icrc.org/en/war-and-law",host:"www.icrc.org",snippet:"The Geneva Conventions and their commentaries, explained by the ICRC."},
+    {title:"Health and the climate crisis",url:"https://www.who.int/",host:"www.who.int",snippet:"WHO fact sheets and reports on how climate change affects public health."},
+    {title:"A random blog about the UN",url:"https://example-blog.com/un",host:"example-blog.com",snippet:"This result is dropped because the site is not on the whitelist."}
+  ];
+}
+
+document.querySelectorAll(".try .chip").forEach(b=>b.addEventListener("click",()=>{$("q").value=b.dataset.q;search(b.dataset.q)}));
+$("form").addEventListener("submit", e => { e.preventDefault(); const q=$("q").value.trim(); if(q) search(q); });
+$("filters").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if(!b) return;
+  activeType = b.dataset.type;
+  document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c===b));
+  if(lastQuery) search(lastQuery);
+});
+["country","doctype","date"].forEach(id => $(id).addEventListener("change", () => { if(lastQuery) search(lastQuery); }));
+</script><script>
+(function(){
+  var names=["home","how-it-works","about","organisation","contact"];
+  function show(){
+    var h=(location.hash||"#home").slice(1); if(names.indexOf(h)<0) h="home";
+    names.forEach(function(n){var el=document.getElementById("v-"+n); if(el) el.hidden=(n!==h);});
+    document.querySelectorAll(".nav a.l").forEach(function(a){ if(a.getAttribute("href")==="#"+h) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+    window.scrollTo(0,0);
+  }
+  window.addEventListener("hashchange",show); show();
+})();
+</script></body></html>

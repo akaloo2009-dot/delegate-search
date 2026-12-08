@@ -1,0 +1,90 @@
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+
+const root = __dirname;
+const port = Number(process.env.PORT || 3000);
+const searxngUrl = process.env.SEARXNG_URL || "http://127.0.0.1:8080";
+
+const un = ["un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch","digitallibrary.un.org","unfccc.int","greenclimate.fund","un.org"];
+const igo = ["europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"];
+const ngo = ["icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org","freedomhouse.org","rsf.org","cpj.org","article19.org","cfr.org","chathamhouse.org","sipri.org"];
+
+const countries = {
+  "United States":["state.gov","usun.usmission.gov","whitehouse.gov"],
+  "United Kingdom":["gov.uk"], "India":["gov.in","mea.gov.in","nic.in"],
+  "China":["gov.cn","fmprc.gov.cn","mfa.gov.cn"], "Russia":["mid.ru","kremlin.ru","government.ru"],
+  "France":["gouv.fr","diplomatie.gouv.fr"], "Germany":["bundesregierung.de","auswaertiges-amt.de"],
+  "Japan":["go.jp","mofa.go.jp"], "Brazil":["gov.br"], "Australia":["gov.au","dfat.gov.au"],
+  "Canada":["gc.ca","canada.ca"], "Malaysia":["gov.my","kln.gov.my"], "Indonesia":["go.id","kemlu.go.id"]
+};
+
+function hostMatches(host, domains) {
+  host = host.replace(/^www\./, "");
+  return domains.some(domain => host === domain || host.endsWith("." + domain));
+}
+
+function classify(host) {
+  host = host.replace(/^www\./, "");
+  if (hostMatches(host, un)) return "un";
+  if (hostMatches(host, igo)) return "igo";
+  if (hostMatches(host, ngo)) return "ngo";
+  if (/(^|\.)(gov|gob|gouv|govt|go)(\.[a-z]{2,3})?$|\.gc\.ca$|\.bund\.de$|\.bundesregierung\.de$/.test(host)) return "gov";
+  if (Object.values(countries).some(domains => hostMatches(host, domains))) return "gov";
+  return null;
+}
+
+function sendJson(response, status, value) {
+  response.writeHead(status, {"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store"});
+  response.end(JSON.stringify(value));
+}
+
+function serveFile(response, pathname) {
+  const safePath = pathname === "/" ? "/index.html" : pathname;
+  const filePath = path.resolve(root, "." + safePath);
+  if (!filePath.startsWith(root + path.sep)) return sendJson(response, 403, {error:"Forbidden"});
+  fs.readFile(filePath, (error, data) => {
+    if (error) return sendJson(response, 404, {error:"Not found"});
+    const types = {".html":"text/html",".js":"text/javascript",".css":"text/css",".json":"application/json",".png":"image/png",".jpg":"image/jpeg",".svg":"image/svg+xml"};
+    response.writeHead(200, {"Content-Type":(types[path.extname(filePath)] || "application/octet-stream")});
+    response.end(data);
+  });
+}
+
+const server = http.createServer(async (request, response) => {
+  const url = new URL(request.url, "http://localhost");
+  if (url.pathname === "/api/search") {
+    const q = (url.searchParams.get("q") || "").trim();
+    const type = url.searchParams.get("type") || "all";
+    const country = url.searchParams.get("country") || "";
+    if (!q) return sendJson(response, 400, {error:"Search query is required"});
+
+    let domains = type === "un" ? un : type === "igo" ? igo : type === "ngo" ? ngo : [];
+    if (country && countries[country]) domains = countries[country];
+
+    const query = new URLSearchParams({q, format:"json", language:"en"});
+    try {
+      const upstream = await fetch(searxngUrl + "/search?" + query.toString());
+      if (!upstream.ok) throw new Error("SearXNG returned " + upstream.status);
+      const data = await upstream.json();
+      const results = (data.results || []).flatMap(result => {
+        let host = "";
+        try { host = new URL(result.url).hostname.replace(/^www\./, ""); } catch (_) { return []; }
+        const category = classify(host);
+        if (!category) return [];
+        if (type !== "all" && type !== "gov" && category !== type) return [];
+        if (type === "gov" && category !== "gov") return [];
+        if (country && !hostMatches(host, countries[country] || [])) return [];
+        if (domains.length && !hostMatches(host, domains) && category !== "gov") return [];
+        return [{title:result.title || host, url:result.url, snippet:result.content || "", host, type:category}];
+      }).slice(0, 20);
+      sendJson(response, 200, {results, engine:"SearXNG"});
+    } catch (error) {
+      sendJson(response, 502, {error:"Live search unavailable", detail:error.message});
+    }
+    return;
+  }
+  serveFile(response, url.pathname);
+});
+
+server.listen(port, () => console.log("Delegate running at http://localhost:" + port));

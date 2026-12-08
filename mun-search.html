@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delegate – verified search for MUN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F9FC; --card:#FFFFFF; --ink:#16233B; --muted:#5B6B85; --line:#E1E8F2;
+  --blue:#2D6CDF; --blue-soft:#E7EFFD;
+  --un:#2D6CDF; --gov:#1E8E6B; --igo:#7A55D6; --ngo:#D9622B;
+  --un-bg:#E7EFFD; --gov-bg:#E2F5EE; --igo-bg:#EEE8FB; --ngo-bg:#FDEBE2;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;line-height:1.5}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+
+/* Home state: centered like a classic search page */
+.hero{padding:16vh 0 24px;text-align:center;transition:padding .25s ease}
+body.searched .hero{padding:24px 0 8px;text-align:left;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.logo{font-size:clamp(2.6rem,8vw,4rem);font-weight:800;letter-spacing:-.04em;margin:0}
+.logo span{color:var(--blue)}
+body.searched .logo{font-size:1.7rem}
+.tag{color:var(--muted);margin:6px 0 28px}
+body.searched .tag{display:none}
+.searchbox{flex:1;min-width:260px}
+.field{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 22px;box-shadow:0 6px 24px rgba(45,108,223,.08);transition:box-shadow .2s,border-color .2s}
+.field:focus-within{border-color:var(--blue);box-shadow:0 8px 28px rgba(45,108,223,.18)}
+.field input{flex:1;border:0;background:none;font:inherit;font-size:1.05rem;color:var(--ink);padding:12px 0;min-width:0}
+.field input:focus-visible{outline:none}
+.field button{border:0;background:var(--blue);color:#fff;font:inherit;font-weight:600;padding:12px 26px;border-radius:999px;cursor:pointer}
+.field button:hover{background:#2358B8}
+
+.filters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px;align-items:center}
+body.searched .filters{justify-content:flex-start}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.88rem;font-weight:500;padding:7px 14px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue);color:var(--blue);font-weight:600}
+select{font:inherit;font-size:.88rem;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px}
+
+.notice{background:#FFF8E6;border:1px solid #F3E2AE;color:#6B5310;border-radius:12px;padding:10px 14px;font-size:.88rem;margin:16px 0}
+.stats{color:var(--muted);font-size:.85rem;margin:18px 0 6px}
+
+.result{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}
+.badge{font-weight:600;font-size:.76rem;padding:2px 10px;border-radius:999px}
+.b-un{background:var(--un-bg);color:var(--un)} .b-gov{background:var(--gov-bg);color:var(--gov)}
+.b-igo{background:var(--igo-bg);color:var(--igo)} .b-ngo{background:var(--ngo-bg);color:var(--ngo)}
+.result h3{margin:6px 0 4px;font-size:1.12rem;font-weight:600;line-height:1.35}
+.result h3 a{color:#1B4FB8;text-decoration:none}
+.result h3 a:hover{text-decoration:underline}
+.result p{margin:0;color:#34425B;font-size:.94rem}
+.note{font-size:.8rem;color:var(--muted);margin-top:8px}
+.actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.actions button{font:inherit;font-size:.8rem;font-weight:500;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:5px 12px;border-radius:8px;cursor:pointer}
+.actions button:hover{border-color:var(--blue);color:var(--blue)}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+footer{color:var(--muted);font-size:.8rem;text-align:center;padding:40px 20px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;font-size:.88rem;opacity:0;pointer-events:none;transition:.2s}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap hero">
+  <div>
+    <h1 class="logo">Dele<span>gate</span></h1>
+    <p class="tag">Search only verified sources: UN bodies, governments and trusted organisations.</p>
+  </div>
+  <div class="searchbox">
+    <form class="field" id="form" role="search">
+      <input id="q" type="search" placeholder="e.g. climate refugees resolution" aria-label="Search" autocomplete="off" autofocus>
+      <button type="submit">Search</button>
+    </form>
+    <div class="filters" id="filters">
+      <button class="chip" data-type="all" aria-pressed="true">All sources</button>
+      <button class="chip" data-type="un" aria-pressed="false">UN</button>
+      <button class="chip" data-type="gov" aria-pressed="false">Government</button>
+      <button class="chip" data-type="igo" aria-pressed="false">Intergovernmental</button>
+      <button class="chip" data-type="ngo" aria-pressed="false">NGO</button>
+      <select id="country" aria-label="Country position">
+        <option value="">Any country</option>
+      </select>
+      <select id="doctype" aria-label="Document type">
+        <option value="">Any format</option>
+        <option value="pdf">PDF (reports, resolutions)</option>
+        <option value="docx">Word document</option>
+      </select>
+      <select id="date" aria-label="Date">
+        <option value="">Any time</option>
+        <option value="m1">Past month</option>
+        <option value="y1">Past year</option>
+        <option value="y2">Past 2 years</option>
+        <option value="y5">Past 5 years</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="notice"></div>
+  <div class="stats" id="stats"></div>
+  <div id="results"></div>
+</main>
+<footer>Government sites show official positions, not neutral fact. Always cross-check with UN and NGO sources.</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ============ SETTINGS: edit these ============ */
+const API_KEY = "";   // Google Programmable Search API key (leave empty for demo mode)
+const CX      = "";   // Your search engine ID
+/* ============================================== */
+
+const TYPES = {
+  un:  {label:"UN",                 cls:"b-un"},
+  gov: {label:"Government",         cls:"b-gov"},
+  igo: {label:"Intergovernmental",  cls:"b-igo"},
+  ngo: {label:"NGO",                cls:"b-ngo"}
+};
+
+/* Whitelist. Add or remove domains freely. */
+const SOURCES = {
+  un:  ["un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch"],
+  igo: ["europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"],
+  ngo: ["icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org"]
+};
+/* Government domains are matched by pattern */
+const GOV_RE = /(^|\.)(gov|gob|gouv|go|govt|gv)(\.[a-z]{2,3})?$|(^|\.)gov\.[a-z]{2,3}$|(^|\.)go\.[a-z]{2}$|(^|\.)gc\.ca$|(^|\.)bund\.de$|(^|\.)bundesregierung\.de$|(^|\.)gouvernement\.fr$|(^|\.)diplomatie\.gouv\.fr$|(^|\.)mfa\.[a-z.]+$/;
+
+/* Country position search: domain endings of each country's official sites */
+const COUNTRIES = {
+  "United States":["state.gov","usun.usmission.gov","whitehouse.gov"],
+  "United Kingdom":["gov.uk"],
+  "India":["gov.in","mea.gov.in","nic.in"],
+  "China":["gov.cn","fmprc.gov.cn","mfa.gov.cn"],
+  "Russia":["mid.ru","kremlin.ru","government.ru"],
+  "France":["gouv.fr","diplomatie.gouv.fr"],
+  "Germany":["bundesregierung.de","auswaertiges-amt.de"],
+  "Japan":["go.jp","mofa.go.jp"],
+  "Brazil":["gov.br"],
+  "Australia":["gov.au","dfat.gov.au"],
+  "Canada":["gc.ca","canada.ca"],
+  "Malaysia":["gov.my","kln.gov.my"],
+  "Indonesia":["go.id","kemlu.go.id"],
+  "Turkey":["gov.tr","mfa.gov.tr"],
+  "South Africa":["gov.za","dirco.gov.za"],
+  "Argentina":["gob.ar","cancilleria.gob.ar"],
+  "Bangladesh":["gov.bd","mofa.gov.bd"],
+  "Egypt":["gov.eg","mfa.gov.eg"],
+  "Ethiopia":["gov.et","mfa.gov.et"],
+  "Iran":["mfa.ir","president.ir"],
+  "Israel":["gov.il","mfa.gov.il"],
+  "Italy":["governo.it","esteri.it"],
+  "Kenya":["go.ke","mfa.go.ke"],
+  "Mexico":["gob.mx","sre.gob.mx"],
+  "Netherlands":["government.nl","rijksoverheid.nl"],
+  "New Zealand":["govt.nz","mfat.govt.nz"],
+  "Nigeria":["gov.ng","foreignaffairs.gov.ng"],
+  "Pakistan":["gov.pk","mofa.gov.pk"],
+  "Philippines":["gov.ph","dfa.gov.ph"],
+  "Saudi Arabia":["gov.sa","mofa.gov.sa"],
+  "Singapore":["gov.sg","mfa.gov.sg"],
+  "South Korea":["go.kr","mofa.go.kr"],
+  "Spain":["gob.es","exteriores.gob.es"],
+  "Sweden":["government.se","regeringen.se"],
+  "Switzerland":["admin.ch","eda.admin.ch"],
+  "Thailand":["go.th","mfa.go.th"],
+  "Ukraine":["gov.ua","mfa.gov.ua"],
+  "United Arab Emirates":["gov.ae","mofa.gov.ae"],
+  "Vietnam":["gov.vn","mofa.gov.vn"]
+};
+
+const $ = id => document.getElementById(id);
+let activeType = "all";
+let lastQuery = "";
+
+Object.keys(COUNTRIES).sort().forEach(c=>{
+  const o = document.createElement("option"); o.value = c; o.textContent = c; $("country").appendChild(o);
+});
+
+function classify(host){
+  host = host.replace(/^www\./,"");
+  for(const t of ["un","igo","ngo"]){
+    if(SOURCES[t].some(d => host === d || host.endsWith("."+d))) return t;
+  }
+  if(GOV_RE.test(host)) return "gov";
+  return null; // not verified, will be dropped
+}
+
+function domainsFor(){
+  const country = $("country").value;
+  if(country) return COUNTRIES[country];
+  if(activeType === "gov") return null;               // pattern based, handled by query below
+  if(activeType !== "all") return SOURCES[activeType];
+  return [].concat(SOURCES.un, SOURCES.igo, SOURCES.ngo);
+}
+
+function buildQuery(q){
+  const doms = domainsFor();
+  if(doms) return q + " (" + doms.map(d => "site:"+d).join(" OR ") + ")";
+  // Government filter: common government suffixes
+  return q + " (site:.gov OR site:.gov.uk OR site:.gov.au OR site:.go.jp OR site:.gov.in OR site:.gov.my OR site:.gc.ca OR site:.gouv.fr OR site:.gov.br OR site:.gov.cn OR site:.gov.za OR site:.go.id)";
+}
+
+async function search(q){
+  lastQuery = q;
+  document.body.classList.add("searched");
+  $("results").innerHTML = '<div class="empty">Searching verified sources…</div>';
+  $("notice").innerHTML = ""; $("stats").textContent = "";
+  let items;
+
+  if(!API_KEY || !CX){
+    $("notice").innerHTML = '<div class="notice"><b>Demo mode.</b> These are sample results. Add your API key and search engine ID at the top of the script to search for real.</div>';
+    items = demoResults();
+  } else {
+    try{
+      const url = "https://www.googleapis.com/customsearch/v1?key="+encodeURIComponent(API_KEY)+"&cx="+encodeURIComponent(CX)+"&num=10"+($("doctype").value?"&fileType="+$("doctype").value:"")+($("date").value?"&dateRestrict="+$("date").value:"")+"&q="+encodeURIComponent(buildQuery(q));
+      const res = await fetch(url);
+      if(!res.ok) throw new Error("Search service returned "+res.status+". Check your key, search engine ID and quota.");
+      const data = await res.json();
+      items = (data.items||[]).map(it => ({title:it.title, url:it.link, snippet:it.snippet||"", host:new URL(it.link).hostname, date:(it.pagemap&&it.pagemap.metatags&&it.pagemap.metatags[0]["article:published_time"])||""}));
+    }catch(e){
+      $("results").innerHTML = "";
+      $("notice").innerHTML = '<div class="notice">'+e.message+'</div>';
+      return;
+    }
+  }
+  render(items);
+}
+
+function render(items){
+  // Safety net: keep only whitelisted results, then apply type filter
+  let list = items.map(i => ({...i, type: classify(i.host)})).filter(i => i.type);
+  if(activeType !== "all") list = list.filter(i => i.type === activeType);
+  const country = $("country").value;
+  if(country) list = list.filter(i => COUNTRIES[country].some(d => i.host.endsWith(d)));
+
+  $("stats").textContent = list.length ? list.length+" verified result"+(list.length>1?"s":"") : "";
+  if(!list.length){
+    $("results").innerHTML = '<div class="empty">No verified results for this search.<br>Try broader keywords or switch to All sources.</div>';
+    return;
+  }
+  $("results").innerHTML = "";
+  list.forEach(i => {
+    const t = TYPES[i.type];
+    const el = document.createElement("article");
+    el.className = "result";
+    el.innerHTML =
+      '<div class="meta"><span class="badge '+t.cls+'">'+t.label+'</span><span>'+esc(i.host.replace(/^www\./,""))+'</span></div>'+
+      '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3>'+
+      '<p>'+esc(i.snippet)+'</p>'+
+      (i.type==="gov" ? '<div class="note">Official government source. Shows that country’s stated position.</div>' : '')+
+      '<div class="actions"><button data-f="apa">Copy APA</button><button data-f="mla">Copy MLA</button><button data-f="link">Copy link</button></div>';
+    el.querySelector(".actions").addEventListener("click", e => {
+      const f = e.target.dataset.f; if(f) copy(cite(i,f));
+    });
+    $("results").appendChild(el);
+  });
+}
+
+function cite(i,f){
+  const org = i.host.replace(/^www\./,"");
+  const d = new Date();
+  const acc = d.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});
+  if(f==="link") return i.url;
+  if(f==="apa") return org+". (n.d.). "+i.title+". Retrieved "+acc+", from "+i.url;
+  return '"'+i.title+'." '+org+", "+i.url+". Accessed "+d.getDate()+" "+d.toLocaleDateString("en-GB",{month:"short"})+" "+d.getFullYear()+".";
+}
+
+function copy(text){
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(()=>toast("Copied")).catch(()=>toast("Copy failed. Select the text manually."));
+}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function demoResults(){
+  return [
+    {title:"Resolutions adopted by the General Assembly",url:"https://www.un.org/en/ga/",host:"www.un.org",snippet:"Official records and resolutions adopted by the UN General Assembly, by session and year."},
+    {title:"Refugees and migrants: global overview",url:"https://www.unhcr.org/",host:"www.unhcr.org",snippet:"UNHCR data, reports and guidance on forced displacement worldwide."},
+    {title:"Statement by the Permanent Representative",url:"https://www.state.gov/",host:"www.state.gov",snippet:"Official statements and policy positions published by the US Department of State."},
+    {title:"International humanitarian law: key texts",url:"https://www.icrc.org/en/war-and-law",host:"www.icrc.org",snippet:"The Geneva Conventions and their commentaries, explained by the ICRC."},
+    {title:"Health and the climate crisis",url:"https://www.who.int/",host:"www.who.int",snippet:"WHO fact sheets and reports on how climate change affects public health."},
+    {title:"A random blog about the UN",url:"https://example-blog.com/un",host:"example-blog.com",snippet:"This result is dropped because the site is not on the whitelist."}
+  ];
+}
+
+$("form").addEventListener("submit", e => { e.preventDefault(); const q=$("q").value.trim(); if(q) search(q); });
+$("filters").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if(!b) return;
+  activeType = b.dataset.type;
+  document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c===b));
+  if(lastQuery) search(lastQuery);
+});
+["country","doctype","date"].forEach(id => $(id).addEventListener("change", () => { if(lastQuery) search(lastQuery); }));
+</script>
+</body>
+</html>

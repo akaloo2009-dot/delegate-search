@@ -1,0 +1,13 @@
+services:
+  - type: pserv
+    name: delegate-searxng
+    runtime: docker
+    dockerfilePath: ./searxng/Dockerfile
+
+  - type: web
+    name: delegate-search
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: SEARXNG_URL
+        value: http://delegate-searxng:8080

@@ -1,0 +1,65 @@
+HOW TO TURN ON LIVE SEARCH (free, about 5 minutes)
+
+1. Go to https://programmablesearchengine.google.com and sign in with a Google account.
+2. Click "Add". Name it "Delegate".
+3. Under "What to search", choose "Search specific sites" and paste the 50 lines below
+   (Google allows at most 50 sites on new search engines).
+4. Click "Create", then copy the "Search engine ID" (a short code).
+5. Open settings.js and paste it between the quotes:  const CSE_ID = "your-code-here";
+6. Open the site with Live Server and search. Results now come from the whole of these sites.
+
+Notes: the free version shows Google ads. If Google rejects a line, delete it and keep going.
+You can swap sites in and out at any time to suit the topic your committee is debating.
+
+--- PASTE FROM HERE ---
+un.org
+ohchr.org
+unhcr.org
+who.int
+unicef.org
+undp.org
+unep.org
+unesco.org
+icj-cij.org
+iaea.org
+imf.org
+worldbank.org
+unfccc.int
+fao.org
+europa.eu
+nato.int
+oecd.org
+au.int
+asean.org
+oas.org
+wto.org
+icrc.org
+ifrc.org
+amnesty.org
+hrw.org
+msf.org
+crisisgroup.org
+oxfam.org
+transparency.org
+cfr.org
+state.gov
+whitehouse.gov
+congress.gov
+usun.usmission.gov
+gov.uk
+mea.gov.in
+mfa.gov.cn
+mid.ru
+kremlin.ru
+diplomatie.gouv.fr
+auswaertiges-amt.de
+mofa.go.jp
+kln.gov.my
+dfat.gov.au
+canada.ca
+gov.br
+mfa.gov.tr
+mfa.ir
+mofa.gov.sa
+gov.il
+--- TO HERE ---

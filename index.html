@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delegate – verified search for MUN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav" aria-label="Main"><div class="in"><a class="brand" href="index.html">Dele<span>gate</span></a><ul><li><a class="l" href="index.html" aria-current="page">Home</a></li><li><a class="l" href="how-it-works.html">How it works</a></li><li><a class="l" href="toolkit.html">MUN toolkit</a></li><li><a class="l" href="about.html">About us</a></li><li><a class="l" href="organisation.html">Our organisation</a></li><li><a class="l" href="contact.html">Contact us</a></li></ul></div></nav>
+<header class="wrap hero">
+  <div>
+    <h1 class="logo">Dele<span>gate</span></h1>
+    <p class="tag">Search only verified sources: UN bodies, governments and trusted organisations.</p>
+  </div>
+  <div class="searchbox">
+    <form class="field" id="form" role="search">
+      <datalist id="topics"><option value="climate change"><option value="refugee rights"><option value="nuclear weapons"><option value="human rights"><option value="universal health coverage"><option value="artificial intelligence"><option value="terrorism"><option value="hunger and food security"><option value="women and gender equality"><option value="child soldiers"><option value="migration"><option value="sanctions"><option value="cybercrime"><option value="press freedom"><option value="ocean and law of the sea"><option value="outer space"><option value="humanitarian law"><option value="corruption"><option value="water scarcity"><option value="biodiversity"></datalist><input id="q" list="topics" type="search" placeholder="e.g. climate refugees resolution" aria-label="Search" autocomplete="off" autofocus>
+      <button type="submit">Search</button>
+    </form>
+    <div class="filters" id="filters">
+      <button class="chip" data-type="all" aria-pressed="true">All sources</button>
+      <button class="chip" data-type="un" aria-pressed="false">UN</button>
+      <button class="chip" data-type="gov" aria-pressed="false">Government</button>
+      <button class="chip" data-type="igo" aria-pressed="false">Intergovernmental</button>
+      <button class="chip" data-type="ngo" aria-pressed="false">NGO</button>
+      <button class="chip" id="savedBtn" type="button">★ Saved (<span id="savedCount">0</span>)</button>
+      <select id="country" aria-label="Country position">
+        <option value="">Any country</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main class="wrap wide">
+  <div id="notice"></div>
+  <div class="stats" id="stats"></div>
+  <div id="ovSlot"></div>
+  <div id="liveSearchSlot"></div>
+  <div id="results"></div>
+
+  <section id="home-extra">
+    <div class="try"><span>Try:</span>
+      <button class="chip" data-q="Security Council resolution on climate">Security Council &amp; climate</button>
+      <button class="chip" data-q="refugee rights international law">Refugee rights</button>
+      <button class="chip" data-q="nuclear non-proliferation treaty">Nuclear non-proliferation</button>
+      <button class="chip" data-q="universal health coverage">Universal health coverage</button>
+    </div>
+    <h2 class="sec-title">Start with a topic</h2>
+    <p class="sec-sub">Eight common MUN themes, one click each.</p>
+    <div class="grid tiles"><button class="tile" data-q="climate change"><b>Climate change</b><span>Treaties, science and finance</span></button><button class="tile" data-q="refugee rights"><b>Refugees and migration</b><span>Rights, data and compacts</span></button><button class="tile" data-q="nuclear weapons"><b>Nuclear and arms control</b><span>Treaties and inspections</span></button><button class="tile" data-q="human rights"><b>Human rights</b><span>Conventions and monitoring</span></button><button class="tile" data-q="universal health coverage"><b>Global health</b><span>Coverage, pandemics, disease</span></button><button class="tile" data-q="artificial intelligence"><b>Cyber and AI</b><span>Technology and regulation</span></button><button class="tile" data-q="security council"><b>Peace and security</b><span>Council, sanctions, peacekeeping</span></button><button class="tile" data-q="hunger"><b>Hunger and development</b><span>Food, poverty, the SDGs</span></button></div>
+    <h2 class="sec-title" style="margin-top:44px">Trusted sources, all in one place</h2>
+    <p class="sec-sub">Every result comes from sites like these.</p>
+    <div class="grid">
+      <div class="src"><span class="badge b-un">UN</span><h3>United Nations</h3><ul>
+        <li><a href="https://www.un.org" target="_blank" rel="noopener">United Nations</a></li>
+        <li><a href="https://digitallibrary.un.org" target="_blank" rel="noopener">UN Digital Library</a></li>
+        <li><a href="https://www.ohchr.org" target="_blank" rel="noopener">OHCHR, Human Rights</a></li>
+        <li><a href="https://www.unhcr.org" target="_blank" rel="noopener">UNHCR, Refugees</a></li>
+        <li><a href="https://www.who.int" target="_blank" rel="noopener">World Health Organization</a></li></ul></div>
+      <div class="src"><span class="badge b-gov">Government</span><h3>Official positions</h3><ul>
+        <li><a href="https://www.state.gov" target="_blank" rel="noopener">US Department of State</a></li>
+        <li><a href="https://www.gov.uk" target="_blank" rel="noopener">UK Government</a></li>
+        <li><a href="https://www.mea.gov.in" target="_blank" rel="noopener">India, Ministry of External Affairs</a></li>
+        <li><a href="https://www.kln.gov.my" target="_blank" rel="noopener">Malaysia, Foreign Ministry</a></li>
+        <li><a href="https://www.mofa.go.jp/" target="_blank" rel="noopener">Japan, Foreign Ministry</a></li></ul></div>
+      <div class="src"><span class="badge b-igo">Intergovernmental</span><h3>Blocs and treaties</h3><ul>
+        <li><a href="https://european-union.europa.eu" target="_blank" rel="noopener">European Union</a></li>
+        <li><a href="https://www.nato.int" target="_blank" rel="noopener">NATO</a></li>
+        <li><a href="https://asean.org" target="_blank" rel="noopener">ASEAN</a></li>
+        <li><a href="https://au.int" target="_blank" rel="noopener">African Union</a></li>
+        <li><a href="https://www.oecd.org" target="_blank" rel="noopener">OECD</a></li></ul></div>
+      <div class="src"><span class="badge b-ngo">NGO</span><h3>Independent organisations</h3><ul>
+        <li><a href="https://www.icrc.org" target="_blank" rel="noopener">Red Cross (ICRC)</a></li>
+        <li><a href="https://www.amnesty.org" target="_blank" rel="noopener">Amnesty International</a></li>
+        <li><a href="https://www.hrw.org" target="_blank" rel="noopener">Human Rights Watch</a></li>
+        <li><a href="https://www.msf.org" target="_blank" rel="noopener">Doctors Without Borders</a></li>
+        <li><a href="https://www.crisisgroup.org" target="_blank" rel="noopener">International Crisis Group</a></li></ul></div>
+    </div>
+    <h2 class="sec-title" style="margin-top:44px">Why not just use Google?</h2>
+    <p class="sec-sub">Delegate is built for one job: research you can cite in committee.</p>
+    <table><tr><th></th><th>Delegate</th><th>A regular search engine</th></tr>
+    <tr><td>Where results come from</td><td>Only UN, government, intergovernmental and NGO sources</td><td>Anything, including blogs, ads and unverified pages</td></tr>
+    <tr><td>Source labels</td><td>Every result is badged by source type</td><td>Not shown</td></tr>
+    <tr><td>Overview</td><td>Numbered, with links to the sources behind it</td><td>May draw on any website</td></tr>
+    <tr><td>Country positions</td><td>Pick a country to see its official sites</td><td>Needs manual search tricks</td></tr>
+    <tr><td>Citations</td><td>One-click APA and MLA</td><td>Copy and format by hand</td></tr>
+    <tr><td>Bibliography</td><td>Save sources and copy the whole list</td><td>Not included</td></tr></table>
+  </section>
+</main>
+<footer>
+<div class="fgrid">
+<div><b>Delegate</b><span style="color:var(--muted);font-size:.88rem">Verified research for<br>Model United Nations.</span></div>
+<div><b>Explore</b><a href="index.html">Search</a><a href="how-it-works.html">How it works</a><a href="toolkit.html">MUN toolkit</a></div>
+<div><b>About</b><a href="about.html">About us</a><a href="organisation.html">Our organisation</a><a href="contact.html">Contact us</a></div>
+<div><b>Good to know</b><span style="color:var(--muted);font-size:.88rem;display:block;max-width:260px">Government sites show official positions, not neutral fact. Cross-check with UN and NGO sources.</span></div>
+</div>
+<p style="margin:24px 0 0">&copy; 2026 Delegate. An independent student resource, not affiliated with the United Nations.</p>
+</footer>
+<!--dialogs-->
+<dialog id="citeDlg"><div class="dlg"><h2>What are APA and MLA?</h2>
+<p>A citation is a short note that tells your reader where a fact came from. Chairs expect them in position papers and speeches because they show your claims are real. APA and MLA are the two most common formats. They hold the same information in a different order.</p>
+<table><tr><th></th><th>APA</th><th>MLA</th></tr>
+<tr><td>Stands for</td><td>American Psychological Association</td><td>Modern Language Association</td></tr>
+<tr><td>Common in</td><td>Politics, international relations, social sciences</td><td>History, literature, humanities</td></tr>
+<tr><td>Starts with</td><td>The organisation and the date</td><td>The title of the page</td></tr>
+<tr><td>Looks like</td><td>World Health Organization. (n.d.). Climate change and health. Retrieved December 8, 2026, from https://www.who.int/…</td><td>“Climate Change and Health.” who.int, https://www.who.int/…. Accessed 8 Dec 2026.</td></tr></table>
+<p><b>Which one should I use?</b> Use the style your conference’s background guide asks for. If it doesn’t say, pick APA and use it for every source.</p>
+<p><b>What does “n.d.” mean?</b> It means “no date”. Delegate can’t always know when a page was published, so check the page and swap n.d. for the year if you can find it.</p><button class="solid" data-close>Got it</button></div></dialog>
+<dialog id="savedDlg"><div class="dlg"><h2>Your saved sources</h2>
+<p>Build a bibliography as you research. Choose a style, then copy the whole list. <button class="linkbtn" data-help>What are APA and MLA?</button></p>
+<p><label>Style <select id="bibFmt"><option value="apa">APA</option><option value="mla">MLA</option></select></label></p>
+<ul class="biblist" id="savedList"></ul>
+<div class="actions"><button id="bibCopy">Copy bibliography</button><button id="bibClear">Clear all</button><button data-close>Close</button></div></div></dialog>
+<!--/dialogs-->
+<div class="toast" id="toast" role="status"></div>
+
+<script src="settings.js"></script>
+<script src="sources-data.js"></script>
+<script>
+
+const TYPES = {
+  un:  {label:"UN",                 cls:"b-un"},
+  gov: {label:"Government",         cls:"b-gov"},
+  igo: {label:"Intergovernmental",  cls:"b-igo"},
+  ngo: {label:"NGO",                cls:"b-ngo"}
+};
+
+/* Whitelist. Add or remove domains freely. */
+const SOURCES = {
+  un:  ["legal.un.org","itlos.org","isa.org.jm","imo.org","icao.int","ifad.org","unido.org","unu.edu","unwto.org","unescap.org","uneca.org","cepal.org","unescwa.org","unece.org","ecosoc.un.org","cbd.int","unccd.int","opcw.org","unoosa.org","iom.int","unocha.org","reliefweb.int","undrr.org","wmo.int","itu.int","unidir.org","irena.org","unfpa.org","unaids.org","ctbto.org","unrwa.org","unhabitat.org","unctad.org","greenclimate.fund","unoda.org","unfccc.int","un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch"],
+  igo: ["g20.org","opec.org","iea.org","thecommonwealth.org","caricom.org","mercosur.int","oic-oci.org","ecowas.int","sadc.int","eac.int","igad.int","comesa.int","apec.org","adb.org","afdb.org","iadb.org","europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"],
+  ngo: ["rescue.org","care.org","refugeesinternational.org","mercycorps.org","freedomhouse.org","rsf.org","cpj.org","article19.org","fidh.org","globalwitness.org","icanw.org","cfr.org","chathamhouse.org","wvi.org","sipri.org","icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org"]
+};
+/* Government domains are matched by pattern */
+const GOV_RE = /(^|\.)(gov|gob|gouv|go|govt|gv)(\.[a-z]{2,3})?$|(^|\.)gov\.[a-z]{2,3}$|(^|\.)go\.[a-z]{2}$|(^|\.)gc\.ca$|(^|\.)bund\.de$|(^|\.)bundesregierung\.de$|(^|\.)gouvernement\.fr$|(^|\.)diplomatie\.gouv\.fr$|(^|\.)mfa\.[a-z.]+$/;
+
+/* Country position search: domain endings of each country's official sites */
+const COUNTRIES = {
+  "United States":["state.gov","usun.usmission.gov","whitehouse.gov"],
+  "United Kingdom":["gov.uk"],
+  "India":["gov.in","mea.gov.in","nic.in"],
+  "China":["gov.cn","fmprc.gov.cn","mfa.gov.cn"],
+  "Russia":["mid.ru","kremlin.ru","government.ru"],
+  "France":["gouv.fr","diplomatie.gouv.fr"],
+  "Germany":["bundesregierung.de","auswaertiges-amt.de"],
+  "Japan":["go.jp","mofa.go.jp"],
+  "Brazil":["gov.br"],
+  "Australia":["gov.au","dfat.gov.au"],
+  "Canada":["gc.ca","canada.ca"],
+  "Malaysia":["gov.my","kln.gov.my"],
+  "Indonesia":["go.id","kemlu.go.id"],
+  "Turkey":["gov.tr","mfa.gov.tr"],
+  "South Africa":["gov.za","dirco.gov.za"],
+  "Argentina":["gob.ar","cancilleria.gob.ar"],
+  "Bangladesh":["gov.bd","mofa.gov.bd"],
+  "Egypt":["gov.eg","mfa.gov.eg"],
+  "Ethiopia":["gov.et","mfa.gov.et"],
+  "Iran":["mfa.ir","president.ir"],
+  "Israel":["gov.il","mfa.gov.il"],
+  "Italy":["governo.it","esteri.it"],
+  "Kenya":["go.ke","mfa.go.ke"],
+  "Mexico":["gob.mx","sre.gob.mx"],
+  "Netherlands":["government.nl","rijksoverheid.nl"],
+  "New Zealand":["govt.nz","mfat.govt.nz"],
+  "Nigeria":["gov.ng","foreignaffairs.gov.ng"],
+  "Pakistan":["gov.pk","mofa.gov.pk"],
+  "Philippines":["gov.ph","dfa.gov.ph"],
+  "Saudi Arabia":["gov.sa","mofa.gov.sa"],
+  "Singapore":["gov.sg","mfa.gov.sg"],
+  "South Korea":["go.kr","mofa.go.kr"],
+  "Spain":["gob.es","exteriores.gob.es"],
+  "Sweden":["government.se","regeringen.se"],
+  "Switzerland":["admin.ch","eda.admin.ch"],
+  "Thailand":["go.th","mfa.go.th"],
+  "Ukraine":["gov.ua","mfa.gov.ua"],
+  "United Arab Emirates":["gov.ae","mofa.gov.ae"],
+  "Vietnam":["gov.vn","mofa.gov.vn"]
+};
+
+const $ = id => document.getElementById(id);
+let activeType = "all";
+let lastQuery = "";
+
+Object.keys(COUNTRIES).sort().forEach(c=>{
+  const o = document.createElement("option"); o.value = c; o.textContent = c; $("country").appendChild(o);
+});
+
+function classify(host){
+  host = host.replace(/^www\./,"");
+  for(const t of ["un","igo","ngo"]){
+    if(SOURCES[t].some(d => host === d || host.endsWith("."+d))) return t;
+  }
+  if(GOV_RE.test(host) || Object.values(COUNTRIES).some(a => a.some(d => host===d || host.endsWith("."+d)))) return "gov";
+  return null; // not verified, will be dropped
+}
+
+function domainsFor(){
+  const country = $("country").value;
+  if(country) return COUNTRIES[country];
+  if(activeType === "gov") return null;               // pattern based, handled by query below
+  if(activeType !== "all") return SOURCES[activeType];
+  return [].concat(SOURCES.un, SOURCES.igo, SOURCES.ngo);
+}
+
+function buildQuery(q){
+  const doms = domainsFor();
+  if(doms) return q + " (" + doms.map(d => "site:"+d).join(" OR ") + ")";
+  // Government filter: common government suffixes
+  return q + " (site:.gov OR site:.gov.uk OR site:.gov.au OR site:.go.jp OR site:.gov.in OR site:.gov.my OR site:.gc.ca OR site:.gouv.fr OR site:.gov.br OR site:.gov.cn OR site:.gov.za OR site:.go.id)";
+}
+
+const STOP = new Set("the a an of and or for to in on is are what how why who with about from by at as it this that".split(" "));
+const norm = w => w.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/ies$/,"y").replace(/s$/,"");
+const toks = str => str.split(/\s+/).map(norm).filter(w => w && !STOP.has(w));
+const has = (arr,w) => arr.some(x => x===w || (w.length>3 && x.startsWith(w)));
+
+const SYN = {refugee:["asylum","displacement","migrant"],migrant:["migration","refugee"],migration:["migrant","displacement"],climate:["warming","emission","environment"],warming:["climate"],nuclear:["atomic","disarmament"],weapon:["arm","disarmament"],war:["conflict","armed"],conflict:["war","peace"],hunger:["famine","food","malnutrition"],famine:["hunger","food"],women:["gender","woman"],gender:["women","equality"],child:["children"],kid:["children"],ai:["artificial","intelligence"],cyber:["internet","digital","hacking"],terrorism:["extremism","terrorist"],trade:["tariff","economy"],poverty:["development","inequality"],health:["disease","medical"],pandemic:["epidemic","vaccine","health"],covid:["pandemic","vaccine"],education:["school","learning"],right:["human","freedom"],democracy:["election","freedom"],election:["democracy","observation"],sea:["ocean","maritime"],ocean:["sea","maritime"],oil:["energy","opec"],energy:["renewable","oil"],corruption:["transparency","bribery"],drug:["narcotic","trafficking"],space:["satellite","outer"],court:["justice","tribunal"],sanction:["embargo"],freedom:["press","expression"]};
+
+async function search(q){
+  lastQuery = q;
+  document.body.classList.add("searched");
+  $("notice").innerHTML = "";
+  $("liveSearchSlot").innerHTML = '<div class="more">Searching live SearXNG sources…</div>';
+  const t = toks(q), phrase = q.toLowerCase().trim();
+  const ex = [...new Set(t.flatMap(w => SYN[w] || []))].filter(w => !t.includes(w));
+  const items = SOURCE_INDEX.map(([title,url,snippet,tags]) => {
+    const host = new URL(url).hostname;
+    const T = toks(title), G = toks(tags), S = toks(snippet), H = toks(host.replace(/\./g," "));
+    let score = 0, hit = 0;
+    t.forEach(w => { let s = 0; if(has(T,w)) s+=3; if(has(G,w)) s+=2; if(has(S,w)) s+=1; if(has(H,w)) s+=1; if(s) hit++; score += s; });
+    ex.forEach(w => { if(has(T,w)||has(G,w)) score+=.7; else if(has(S,w)) score+=.3; });
+    if(t.length>1 && hit===t.length) score += 3;
+    if(phrase.length>3 && title.toLowerCase().includes(phrase)) score += 4;
+    return {title,url,snippet,tags,host,score};
+  }).filter(i => i.score>0).sort((a,b) => b.score-a.score);
+  render(items);
+  liveSearch(q);
+}
+
+async function liveSearch(q){
+  const params = new URLSearchParams({q, type:activeType, country:$("country").value});
+  try {
+    const response = await fetch("/api/search?"+params.toString());
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.detail || data.error || "Live search unavailable");
+    renderLiveResults(data.results || []);
+  } catch(error) {
+    $("liveSearchSlot").innerHTML = '<div class="notice">SearXNG is unavailable. Start the server with Docker Compose, then try again.<br><small>'+esc(error.message)+'</small></div>';
+  }
+}
+
+function buildLiveOverview(items, query){
+  const top = items.slice(0,5);
+  if(!top.length) return "";
+  const points = top.map((i,n) => {
+    let point = (i.snippet || i.title || "").replace(/\s+/g," ").trim();
+    if(point.length > 220) point = point.slice(0,217).replace(/\s+\S*$/,"")+"…";
+    return '<li>'+esc(point)+' <button class="cref" data-open-url="'+esc(i.url)+'" aria-label="Open source '+(n+1)+': '+esc(i.title)+'">'+(n+1)+'</button></li>';
+  });
+  const sources = top.map(i => i.host).filter((host,n,all) => all.indexOf(host)===n).length;
+  return '<section class="overview live-overview"><h2>Overview for “'+esc(query)+'”</h2>'+ 
+    '<p class="ov-sub">Source-grounded summary from '+top.length+' exact pages across '+sources+' verified source'+(sources===1?'':'s')+'.</p>'+ 
+    '<ul>'+points.join("")+'</ul>'+ 
+    '<p class="ov-note">The overview is assembled from search snippets. It does not invent facts or add uncited context. Open a numbered citation to verify the exact source page.</p></section>';
+}
+
+function renderLiveResults(items){
+  if(!items.length){
+    $("liveSearchSlot").innerHTML = '<div class="empty">No live verified SearXNG results for this search.</div>'; 
+    return;
+  }
+  $("liveSearchSlot").innerHTML = buildLiveOverview(items, lastQuery)+'<h2 class="sec-title" style="margin-top:28px">Live SearXNG results</h2>'+items.map((i,n) => {
+    const t = TYPES[i.type];
+    return '<article class="result" id="live-r'+(n+1)+'"><div class="meta"><span class="num">'+(n+1)+'</span><span class="badge '+t.cls+'">'+t.label+'</span><span>'+esc(i.host)+'</span></div>'+ 
+      '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3><p>'+esc(i.snippet)+'</p>'+ 
+      '<div class="actions"><button data-live-save="'+esc(i.url)+'" data-live-title="'+esc(i.title)+'" data-live-host="'+esc(i.host)+'">☆ Save</button><button data-live-link="'+esc(i.url)+'">Copy link</button></div></article>'; 
+  }).join("");
+}
+
+function moreHtml(){
+  return '<div class="more">Live search is powered by SearXNG and restricted to verified sources.</div>';
+}
+
+function overviewHtml(list){
+  const top = list.slice(0,4); if(!top.length) return "";
+  const counts = {}; list.forEach(i => counts[i.type] = (counts[i.type]||0)+1);
+  const mix = Object.keys(counts).map(k => counts[k]+" "+TYPES[k].label).join(", ");
+  return '<section class="overview"><h2>Overview</h2><p class="ov-sub">Built from the top '+top.length+' of '+list.length+' verified sources ('+esc(mix)+').</p><ul>'+
+    top.map(i => '<li>'+esc(i.snippet)+' <button class="cref" data-n="'+i.n+'" aria-label="Go to source '+i.n+'">'+i.n+'</button></li>').join("")+
+    '</ul><p class="ov-note">This overview is put together from each source’s own description. It is not written by AI. Open the numbered sources for the full text.</p></section>';
+}
+function relatedHtml(list){
+  const qw = lastQuery.toLowerCase().split(/\s+/), c = {};
+  list.slice(0,8).forEach(i => i.tags.split(" ").forEach(w => { if(w.length>4 && !qw.includes(w) && !STOP.has(w)) c[w]=(c[w]||0)+1; }));
+  const r = Object.entries(c).sort((a,b) => b[1]-a[1]).slice(0,6).map(x => x[0]);
+  return r.length ? '<div class="try related"><span>Related searches:</span>'+r.map(w => '<button class="chip" data-q="'+esc(w)+'">'+esc(w)+'</button>').join("")+'</div>' : "";
+}
+
+function render(items){
+  let list = items.map(i => ({...i, type: classify(i.host)})).filter(i => i.type);
+  if(activeType !== "all") list = list.filter(i => i.type === activeType);
+  const country = $("country").value;
+  if(country) list = list.filter(i => COUNTRIES[country].some(d => i.host===d || i.host.endsWith("."+d)));
+  list.forEach((i,n) => i.n = n+1);
+  $("stats").innerHTML = list.length ? list.length+' verified result'+(list.length>1?'s':'')+' <span class="hint">New to citations? <button class="linkbtn" data-help>What are APA and MLA?</button></span>' : "";
+  if(!list.length){
+    $("results").innerHTML = '<div class="empty">No results in our index for this search.<br>Try broader keywords or switch to All sources.</div>'+moreHtml();
+    return;
+  }
+  $("results").innerHTML = overviewHtml(list);
+  list.forEach(i => {
+    const t = TYPES[i.type];
+    const el = document.createElement("article");
+    el.className = "result"; el.id = "r"+i.n;
+    el.innerHTML =
+      '<div class="meta"><span class="num">'+i.n+'</span><span class="badge '+t.cls+'">'+t.label+'</span><span>'+esc(i.host.replace(/^www\./,""))+'</span></div>'+
+      '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3>'+
+      '<p>'+esc(i.snippet)+'</p>'+
+      (i.type==="gov" ? '<div class="note">Official government source. Shows that country’s stated position, not neutral fact.</div>' : '')+
+      '<div class="actions"><button data-f="save">'+(isSaved(i)?"★ Saved":"☆ Save")+'</button>'+
+      '<button data-f="apa" title="APA style: American Psychological Association">Copy APA</button>'+
+      '<button data-f="mla" title="MLA style: Modern Language Association">Copy MLA</button>'+
+      '<button data-f="link">Copy link</button></div>';
+    el.querySelector(".actions").addEventListener("click", e => {
+      const f = e.target.dataset.f; if(!f) return;
+      if(f==="save"){ toggleSave(i); e.target.textContent = isSaved(i) ? "★ Saved" : "☆ Save"; return; }
+      copy(cite(i,f));
+    });
+    $("results").appendChild(el);
+  });
+  $("results").insertAdjacentHTML("beforeend", relatedHtml(list)+moreHtml());
+}
+
+function cite(i,f){
+  const org = i.host.replace(/^www\./,"");
+  const d = new Date();
+  const acc = d.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});
+  if(f==="link") return i.url;
+  if(f==="apa") return org+". (n.d.). "+i.title+". Retrieved "+acc+", from "+i.url;
+  return '"'+i.title+'." '+org+", "+i.url+". Accessed "+d.getDate()+" "+d.toLocaleDateString("en-GB",{month:"short"})+" "+d.getFullYear()+".";
+}
+
+function copy(text){
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(()=>toast("Copied")).catch(()=>toast("Copy failed. Select the text manually."));
+}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+ /* Saved sources and bibliography */
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem("delegate-saved")||"[]"); } catch(e){}
+const isSaved = i => saved.some(s => s.url===i.url);
+function persist(){ try{ localStorage.setItem("delegate-saved", JSON.stringify(saved)); }catch(e){} $("savedCount").textContent = saved.length; }
+function toggleSave(i){
+  const k = saved.findIndex(s => s.url===i.url);
+  if(k>=0) saved.splice(k,1); else saved.push({title:i.title,url:i.url,host:i.host});
+  persist(); toast(k>=0 ? "Removed from saved" : "Saved to your bibliography");
+}
+function sortedSaved(){ return saved.slice().sort((a,b) => a.host.localeCompare(b.host)); }
+function openSaved(){
+  const f = $("bibFmt").value;
+  $("savedList").innerHTML = saved.length
+    ? sortedSaved().map(s => '<li><span>'+esc(cite(s,f))+'</span> <button data-rm="'+esc(s.url)+'">Remove</button></li>').join("")
+    : '<li class="empty">Nothing saved yet. Press Save on any result to build your bibliography.</li>';
+  if(!$("savedDlg").open) $("savedDlg").showModal();
+}
+persist();
+$("savedBtn").addEventListener("click", openSaved);
+$("bibFmt").addEventListener("change", openSaved);
+$("bibCopy").addEventListener("click", () => saved.length ? copy(sortedSaved().map(s => cite(s,$("bibFmt").value)).join("\n\n")) : toast("Nothing saved yet"));
+$("bibClear").addEventListener("click", () => { saved = []; persist(); openSaved(); });
+$("savedList").addEventListener("click", e => { const u = e.target.dataset.rm; if(u){ saved = saved.filter(s => s.url!==u); persist(); openSaved(); } });
+document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if(e.target===d || e.target.dataset.close!==undefined) d.close(); }));
+
+/* ===== Free live search ===== */
+const refresh = () => { if(lastQuery) search(lastQuery); };
+
+/* Delegated clicks: topic tiles, related searches, help, source numbers */
+document.addEventListener("click", e => {
+  const sourceLink = e.target.closest("[data-open-url]");
+  if(sourceLink){ window.open(sourceLink.dataset.openUrl, "_blank", "noopener"); return; }
+  const liveSave = e.target.closest("[data-live-save]");
+  if(liveSave){
+    const item = {title:liveSave.dataset.liveTitle, url:liveSave.dataset.liveSave, host:liveSave.dataset.liveHost};
+    toggleSave(item); liveSave.textContent = isSaved(item) ? "★ Saved" : "☆ Save"; return;
+  }
+  const liveLink = e.target.closest("[data-live-link]");
+  if(liveLink){ copy(liveLink.dataset.liveLink); return; }
+  const b = e.target.closest("[data-q]");
+  if(b){ $("q").value = b.dataset.q; search(b.dataset.q); window.scrollTo(0,0); return; }
+  if(e.target.closest("[data-help]")){ $("citeDlg").showModal(); return; }
+  const c = e.target.closest(".cref");
+  if(c){ const el = $("r"+c.dataset.n); if(el){ el.scrollIntoView({behavior:"smooth",block:"center"}); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"),1400); } }
+});
+document.addEventListener("keydown", e => {
+  if(e.key==="/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){ e.preventDefault(); $("q").focus(); }
+});
+
+$("form").addEventListener("submit", e => { e.preventDefault(); const q=$("q").value.trim(); if(q) search(q); });
+$("filters").addEventListener("click", e => {
+  const b = e.target.closest(".chip[data-type]"); if(!b) return;
+  activeType = b.dataset.type;
+  document.querySelectorAll(".chip[data-type]").forEach(c => c.setAttribute("aria-pressed", c===b));
+  refresh();
+});
+$("country").addEventListener("change", () => { refresh(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delegate – verified search for MUN</title>
+<meta name="claude:search" content="Delegate is a Google-style search engine for Model United Nations delegates. It shows an overview with numbered sources, limited to verified sources such as UN bodies, government sites, intergovernmental organisations and NGOs like the Red Cross. It has APA and MLA citation buttons, a saved bibliography, country filters and a MUN toolkit. The look is light, clean and modern with blue accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F9FC; --card:#FFFFFF; --ink:#16233B; --muted:#5B6B85; --line:#E1E8F2;
+  --blue:#2D6CDF; --blue-soft:#E7EFFD;
+  --un:#2D6CDF; --gov:#1E8E6B; --igo:#7A55D6; --ngo:#D9622B;
+  --un-bg:#E7EFFD; --gov-bg:#E2F5EE; --igo-bg:#EEE8FB; --ngo-bg:#FDEBE2;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;line-height:1.5}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+
+/* Home state: centered like a classic search page */
+.hero{padding:9vh 0 24px;text-align:center;transition:padding .25s ease}
+body.searched .hero{padding:24px 0 8px;text-align:left;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.logo{font-size:clamp(2.6rem,8vw,4rem);font-weight:800;letter-spacing:-.04em;margin:0}
+.logo span{color:var(--blue)}
+body.searched .logo{font-size:1.7rem}
+.tag{color:var(--muted);margin:6px 0 28px}
+body.searched .tag{display:none}
+.searchbox{flex:1;min-width:260px}
+.field{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 22px;box-shadow:0 6px 24px rgba(45,108,223,.08);transition:box-shadow .2s,border-color .2s}
+.field:focus-within{border-color:var(--blue);box-shadow:0 8px 28px rgba(45,108,223,.18)}
+.field input{flex:1;border:0;background:none;font:inherit;font-size:1.05rem;color:var(--ink);padding:12px 0;min-width:0}
+.field input:focus-visible{outline:none}
+.field button{border:0;background:var(--blue);color:#fff;font:inherit;font-weight:600;padding:12px 26px;border-radius:999px;cursor:pointer}
+.field button:hover{background:#2358B8}
+
+.filters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:18px;align-items:center}
+body.searched .filters{justify-content:flex-start}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.88rem;font-weight:500;padding:7px 14px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue);color:var(--blue);font-weight:600}
+select{font:inherit;font-size:.88rem;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px}
+
+.notice{background:#FFF8E6;border:1px solid #F3E2AE;color:#6B5310;border-radius:12px;padding:10px 14px;font-size:.88rem;margin:16px 0}
+.stats{color:var(--muted);font-size:.85rem;margin:18px 0 6px}
+
+.result{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}
+.badge{font-weight:600;font-size:.76rem;padding:2px 10px;border-radius:999px}
+.b-un{background:var(--un-bg);color:var(--un)} .b-gov{background:var(--gov-bg);color:var(--gov)}
+.b-igo{background:var(--igo-bg);color:var(--igo)} .b-ngo{background:var(--ngo-bg);color:var(--ngo)}
+.result h3{margin:6px 0 4px;font-size:1.12rem;font-weight:600;line-height:1.35}
+.result h3 a{color:#1B4FB8;text-decoration:none}
+.result h3 a:hover{text-decoration:underline}
+.result p{margin:0;color:#34425B;font-size:.94rem}
+.note{font-size:.8rem;color:var(--muted);margin-top:8px}
+.actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.actions button{font:inherit;font-size:.8rem;font-weight:500;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:5px 12px;border-radius:8px;cursor:pointer}
+.actions button:hover{border-color:var(--blue);color:var(--blue)}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+footer{color:var(--muted);font-size:.8rem;text-align:center;padding:40px 20px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;font-size:.88rem;opacity:0;pointer-events:none;transition:.2s}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Navigation + footer */
+.nav{background:rgba(255,255,255,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.nav .in{max-width:1040px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.nav .brand{font-weight:800;letter-spacing:-.03em;font-size:1.15rem;text-decoration:none}
+.nav .brand span{color:var(--blue)}
+.nav ul{list-style:none;margin:0 0 0 auto;padding:0;display:flex;gap:4px;flex-wrap:wrap}
+.nav a.l{text-decoration:none;font-size:.9rem;font-weight:500;color:var(--muted);padding:6px 12px;border-radius:999px}
+.nav a.l:hover{color:var(--ink);background:var(--bg)}
+.nav a.l[aria-current="page"]{color:var(--blue);background:var(--blue-soft);font-weight:600}
+.fgrid{max-width:1040px;margin:0 auto;padding:36px 20px 8px;display:flex;gap:40px;flex-wrap:wrap;justify-content:space-between;text-align:left;border-top:1px solid var(--line)}
+.fgrid a{display:block;text-decoration:none;color:var(--muted);padding:2px 0}
+.fgrid a:hover{color:var(--blue)}
+.fgrid b{display:block;margin-bottom:6px;color:var(--ink);font-size:.9rem}
+.sub{padding-bottom:20px;margin:0}
+footer{margin-top:50px}
+
+/* Home extras */
+.wide{max-width:1040px}
+.try{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0 40px}
+.try span{color:var(--muted);font-size:.88rem;align-self:center}
+.sec-title{font-size:1.3rem;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+.sec-sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.src{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.src h3{margin:8px 0 8px;font-size:1rem}
+.src ul{list-style:none;margin:0;padding:0}
+.src li{padding:3px 0;font-size:.9rem}
+.src a{color:#1B4FB8;text-decoration:none}
+.src a:hover{text-decoration:underline}
+body.searched #home-extra{display:none}
+
+/* Subpages */
+.page{max-width:760px;margin:0 auto;padding:56px 20px 0}
+.page h1{font-size:clamp(2rem,5vw,2.8rem);font-weight:800;letter-spacing:-.035em;line-height:1.1;margin:0 0 12px}
+.page .lead{font-size:1.15rem;color:var(--muted);margin:0 0 32px}
+.page h2{font-size:1.25rem;margin:36px 0 8px;letter-spacing:-.01em}
+.page p,.page li{color:#34425B}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px 16px 64px;margin:12px 0;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:18px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--blue-soft);color:var(--blue);font-weight:800;display:grid;place-items:center}
+.steps b{display:block;color:var(--ink)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.92rem}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--bg);font-weight:600}
+tr:last-child td{border-bottom:0}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.person{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.avatar{width:48px;height:48px;border-radius:50%;background:var(--blue-soft);color:var(--blue);font-weight:800;display:grid;place-items:center;margin-bottom:10px}
+.person b{display:block}.person span{color:var(--muted);font-size:.88rem}
+.cform{display:grid;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.cform label{font-weight:600;font-size:.9rem;display:grid;gap:6px}
+.cform input,.cform textarea,.cform select{font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+.cform textarea{min-height:130px;resize:vertical}
+.cform button{justify-self:start;border:0;background:var(--blue);color:#fff;font:inherit;font-weight:600;padding:12px 26px;border-radius:999px;cursor:pointer}
+.cform button:hover{background:#2358B8}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:8px 0}
+.faq summary{cursor:pointer;font-weight:600}
+
+.more{background:var(--blue-soft);border-radius:14px;padding:16px 18px;margin:16px 0;font-size:.92rem}.more a{color:#1B4FB8;font-weight:600}
+
+.overview{background:linear-gradient(180deg,#F1F6FF,#FFFFFF);border:1px solid #CFDDF7;border-radius:16px;padding:18px 20px;margin:14px 0 18px}
+.overview h2{margin:0;font-size:1.05rem}
+.ov-sub{margin:2px 0 10px;color:var(--muted);font-size:.85rem}
+.overview ul{margin:0;padding-left:18px}.overview li{margin:6px 0;color:#26344D}
+.ov-note{margin:12px 0 0;font-size:.8rem;color:var(--muted)}
+.cref{border:0;background:var(--blue);color:#fff;font:inherit;font-size:.72rem;font-weight:700;min-width:20px;height:20px;border-radius:6px;cursor:pointer;vertical-align:1px}
+.num{background:var(--blue-soft);color:var(--blue);font-weight:700;font-size:.75rem;min-width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center}
+.result.flash{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.hint{margin-left:12px;color:var(--muted)}
+.linkbtn{border:0;background:none;color:var(--blue);font:inherit;font-weight:600;cursor:pointer;padding:0;text-decoration:underline}
+.related{justify-content:flex-start;margin:18px 0 0}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.tile{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font:inherit;color:var(--ink);cursor:pointer}
+.tile:hover{border-color:var(--blue);background:#FAFCFF}
+.tile b{display:block}.tile span{color:var(--muted);font-size:.86rem}
+dialog{border:1px solid var(--line);border-radius:18px;padding:0;max-width:680px;width:calc(100% - 28px);color:var(--ink);background:var(--card)}
+dialog::backdrop{background:rgba(22,35,59,.4)}
+.dlg{padding:6px 24px 22px;max-height:85vh;overflow:auto}
+.dlg .solid{border:0;background:var(--blue);color:#fff;font:inherit;font-weight:600;padding:10px 22px;border-radius:999px;cursor:pointer;margin-top:8px}
+.biblist{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:10px}
+.biblist li{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.88rem;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;word-break:break-word}
+.biblist button{font:inherit;font-size:.78rem;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:3px 10px;cursor:pointer}
+.glossary td:first-child{font-weight:600;white-space:nowrap}
+.checks{padding-left:20px}.checks li{margin:6px 0}
+
+/* Live (Google element) results, restyled */
+#liveWrap .gsc-control-cse{padding:0!important;background:none!important;border:0!important}
+#liveWrap .gsc-results-wrapper-nooverlay,#liveWrap .gsc-results-wrapper-visible{background:none!important}
+#liveWrap .gsc-webResult.gsc-result{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:14px!important;padding:16px 18px!important;margin:12px 0!important}
+#liveWrap .gs-title,#liveWrap .gs-title *{color:#1B4FB8!important;font-size:1.1rem!important;text-decoration:none!important;font-family:inherit!important}
+#liveWrap .gs-snippet{color:#34425B!important;font-family:inherit!important;font-size:.94rem!important}
+#liveWrap .gsc-url-top{display:none!important}
+#liveWrap .gsc-cursor-box{text-align:center;margin:18px 0}
+#liveWrap .gsc-cursor-page{border-radius:8px;padding:6px 12px!important}
+#liveWrap .gsc-webResult.flash{box-shadow:0 0 0 3px var(--blue-soft)!important;border-color:var(--blue)!important}
+.live-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin-bottom:4px}
+:root{box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{background:var(--bg)}[hidden]{display:none!important}.nav{top:env(safe-area-inset-top,0px)}</style></head>
+<body><nav class="nav" aria-label="Main"><div class="in"><a class="brand" href="#home">Dele<span>gate</span></a><ul><li><a class="l" href="#home">Home</a></li><li><a class="l" href="#how-it-works">How it works</a></li><li><a class="l" href="#toolkit">MUN toolkit</a></li><li><a class="l" href="#about">About us</a></li><li><a class="l" href="#organisation">Our organisation</a></li><li><a class="l" href="#contact">Contact us</a></li></ul></div></nav><div id="v-home"><header class="wrap hero">
+  <div>
+    <h1 class="logo">Dele<span>gate</span></h1>
+    <p class="tag">Search only verified sources: UN bodies, governments and trusted organisations.</p>
+  </div>
+  <div class="searchbox">
+    <form class="field" id="form" role="search">
+      <datalist id="topics"><option value="climate change"><option value="refugee rights"><option value="nuclear weapons"><option value="human rights"><option value="universal health coverage"><option value="artificial intelligence"><option value="terrorism"><option value="hunger and food security"><option value="women and gender equality"><option value="child soldiers"><option value="migration"><option value="sanctions"><option value="cybercrime"><option value="press freedom"><option value="ocean and law of the sea"><option value="outer space"><option value="humanitarian law"><option value="corruption"><option value="water scarcity"><option value="biodiversity"></datalist><input id="q" list="topics" type="search" placeholder="e.g. climate refugees resolution" aria-label="Search" autocomplete="off" autofocus>
+      <button type="submit">Search</button>
+    </form>
+    <div class="filters" id="filters">
+      <button class="chip" data-type="all" aria-pressed="true">All sources</button>
+      <button class="chip" data-type="un" aria-pressed="false">UN</button>
+      <button class="chip" data-type="gov" aria-pressed="false">Government</button>
+      <button class="chip" data-type="igo" aria-pressed="false">Intergovernmental</button>
+      <button class="chip" data-type="ngo" aria-pressed="false">NGO</button>
+      <button class="chip" id="savedBtn" type="button">★ Saved (<span id="savedCount">0</span>)</button>
+      <select id="country" aria-label="Country position">
+        <option value="">Any country</option>
+      </select>
+    </div>
+  </div>
+</header><main class="wrap wide">
+  <div id="notice"></div>
+  <div class="stats" id="stats"></div>
+  <div id="ovSlot"></div>
+  <div id="liveWrap" hidden><div class="gcse-searchresults-only" data-gname="live" data-autoSearchOnLoad="false"></div></div>
+  <div id="results"></div>
+
+  <section id="home-extra">
+    <div class="try"><span>Try:</span>
+      <button class="chip" data-q="Security Council resolution on climate">Security Council &amp; climate</button>
+      <button class="chip" data-q="refugee rights international law">Refugee rights</button>
+      <button class="chip" data-q="nuclear non-proliferation treaty">Nuclear non-proliferation</button>
+      <button class="chip" data-q="universal health coverage">Universal health coverage</button>
+    </div>
+    <h2 class="sec-title">Start with a topic</h2>
+    <p class="sec-sub">Eight common MUN themes, one click each.</p>
+    <div class="grid tiles"><button class="tile" data-q="climate change"><b>Climate change</b><span>Treaties, science and finance</span></button><button class="tile" data-q="refugee rights"><b>Refugees and migration</b><span>Rights, data and compacts</span></button><button class="tile" data-q="nuclear weapons"><b>Nuclear and arms control</b><span>Treaties and inspections</span></button><button class="tile" data-q="human rights"><b>Human rights</b><span>Conventions and monitoring</span></button><button class="tile" data-q="universal health coverage"><b>Global health</b><span>Coverage, pandemics, disease</span></button><button class="tile" data-q="artificial intelligence"><b>Cyber and AI</b><span>Technology and regulation</span></button><button class="tile" data-q="security council"><b>Peace and security</b><span>Council, sanctions, peacekeeping</span></button><button class="tile" data-q="hunger"><b>Hunger and development</b><span>Food, poverty, the SDGs</span></button></div>
+    <h2 class="sec-title" style="margin-top:44px">Trusted sources, all in one place</h2>
+    <p class="sec-sub">Every result comes from sites like these.</p>
+    <div class="grid">
+      <div class="src"><span class="badge b-un">UN</span><h3>United Nations</h3><ul>
+        <li><a href="https://www.un.org" target="_blank" rel="noopener">United Nations</a></li>
+        <li><a href="https://digitallibrary.un.org" target="_blank" rel="noopener">UN Digital Library</a></li>
+        <li><a href="https://www.ohchr.org" target="_blank" rel="noopener">OHCHR, Human Rights</a></li>
+        <li><a href="https://www.unhcr.org" target="_blank" rel="noopener">UNHCR, Refugees</a></li>
+        <li><a href="https://www.who.int" target="_blank" rel="noopener">World Health Organization</a></li></ul></div>
+      <div class="src"><span class="badge b-gov">Government</span><h3>Official positions</h3><ul>
+        <li><a href="https://www.state.gov" target="_blank" rel="noopener">US Department of State</a></li>
+        <li><a href="https://www.gov.uk" target="_blank" rel="noopener">UK Government</a></li>
+        <li><a href="https://www.mea.gov.in" target="_blank" rel="noopener">India, Ministry of External Affairs</a></li>
+        <li><a href="https://www.kln.gov.my" target="_blank" rel="noopener">Malaysia, Foreign Ministry</a></li>
+        <li><a href="https://www.mofa.go.jp/" target="_blank" rel="noopener">Japan, Foreign Ministry</a></li></ul></div>
+      <div class="src"><span class="badge b-igo">Intergovernmental</span><h3>Blocs and treaties</h3><ul>
+        <li><a href="https://european-union.europa.eu" target="_blank" rel="noopener">European Union</a></li>
+        <li><a href="https://www.nato.int" target="_blank" rel="noopener">NATO</a></li>
+        <li><a href="https://asean.org" target="_blank" rel="noopener">ASEAN</a></li>
+        <li><a href="https://au.int" target="_blank" rel="noopener">African Union</a></li>
+        <li><a href="https://www.oecd.org" target="_blank" rel="noopener">OECD</a></li></ul></div>
+      <div class="src"><span class="badge b-ngo">NGO</span><h3>Independent organisations</h3><ul>
+        <li><a href="https://www.icrc.org" target="_blank" rel="noopener">Red Cross (ICRC)</a></li>
+        <li><a href="https://www.amnesty.org" target="_blank" rel="noopener">Amnesty International</a></li>
+        <li><a href="https://www.hrw.org" target="_blank" rel="noopener">Human Rights Watch</a></li>
+        <li><a href="https://www.msf.org" target="_blank" rel="noopener">Doctors Without Borders</a></li>
+        <li><a href="https://www.crisisgroup.org" target="_blank" rel="noopener">International Crisis Group</a></li></ul></div>
+    </div>
+    <h2 class="sec-title" style="margin-top:44px">Why not just use Google?</h2>
+    <p class="sec-sub">Delegate is built for one job: research you can cite in committee.</p>
+    <table><tr><th></th><th>Delegate</th><th>A regular search engine</th></tr>
+    <tr><td>Where results come from</td><td>Only UN, government, intergovernmental and NGO sources</td><td>Anything, including blogs, ads and unverified pages</td></tr>
+    <tr><td>Source labels</td><td>Every result is badged by source type</td><td>Not shown</td></tr>
+    <tr><td>Overview</td><td>Numbered, with links to the sources behind it</td><td>May draw on any website</td></tr>
+    <tr><td>Country positions</td><td>Pick a country to see its official sites</td><td>Needs manual search tricks</td></tr>
+    <tr><td>Citations</td><td>One-click APA and MLA</td><td>Copy and format by hand</td></tr>
+    <tr><td>Bibliography</td><td>Save sources and copy the whole list</td><td>Not included</td></tr></table>
+  </section>
+</main></div><main class="page" id="v-how-it-works" hidden><h1>How Delegate works</h1>
+<p class="lead">A search engine that only shows sources a chair would accept.</p>
+<ol class="steps">
+<li><b>You search</b>Type a topic, a resolution number or a country&rsquo;s name plus an issue.</li>
+<li><b>We restrict the results</b>Delegate searches a hand-checked index of pages from UN bodies, government websites, intergovernmental organisations and established NGOs. Nothing outside that list can appear.</li>
+<li><b>Each result is labelled</b>A badge shows whether it is UN, Government, Intergovernmental or NGO, so you know what kind of claim you are reading.</li>
+<li><b>You filter and cite</b>Narrow by country, format or date, then copy an APA or MLA citation in one click.</li>
+</ol>
+<h2>What the labels mean</h2>
+<table><tr><th>Label</th><th>Examples</th><th>Use it for</th></tr>
+<tr><td><span class="badge b-un">UN</span></td><td>un.org, ohchr.org, unhcr.org, who.int</td><td>Resolutions, treaties, official data and reports</td></tr>
+<tr><td><span class="badge b-gov">Government</span></td><td>state.gov, gov.uk, mea.gov.in, gov.my</td><td>Your country&rsquo;s official stance and statements</td></tr>
+<tr><td><span class="badge b-igo">Intergovernmental</span></td><td>europa.eu, nato.int, oecd.org, au.int</td><td>Regional and bloc positions, joint declarations</td></tr>
+<tr><td><span class="badge b-ngo">NGO</span></td><td>icrc.org, amnesty.org, msf.org</td><td>Field evidence, humanitarian law, independent analysis</td></tr></table>
+<section id="citations"><h2>What are APA and MLA?</h2>
+<p>A citation is a short note that tells your reader where a fact came from. Chairs expect them in position papers and speeches because they show your claims are real. APA and MLA are the two most common formats. They hold the same information in a different order.</p>
+<table><tr><th></th><th>APA</th><th>MLA</th></tr>
+<tr><td>Stands for</td><td>American Psychological Association</td><td>Modern Language Association</td></tr>
+<tr><td>Common in</td><td>Politics, international relations, social sciences</td><td>History, literature, humanities</td></tr>
+<tr><td>Starts with</td><td>The organisation and the date</td><td>The title of the page</td></tr>
+<tr><td>Looks like</td><td>World Health Organization. (n.d.). Climate change and health. Retrieved December 8, 2026, from https://www.who.int/…</td><td>“Climate Change and Health.” who.int, https://www.who.int/…. Accessed 8 Dec 2026.</td></tr></table>
+<p><b>Which one should I use?</b> Use the style your conference’s background guide asks for. If it doesn’t say, pick APA and use it for every source.</p>
+<p><b>What does “n.d.” mean?</b> It means “no date”. Delegate can’t always know when a page was published, so check the page and swap n.d. for the year if you can find it.</p></section>
+<h2>Features that help you research</h2>
+<p><b>Overview.</b> Each search starts with a short overview compiled from the top sources, with numbered buttons that jump to each one. It is built from the sources’ own descriptions, not written by AI.</p>
+<p><b>Saved sources.</b> Press Save on a result, then open Saved to copy a full APA or MLA bibliography.</p>
+<p><b>Country filter.</b> Pick a country to see only that country’s official sites, useful for finding its stated position.</p>
+<h2>Frequently asked questions</h2>
+<div class="faq">
+<details><summary>Why can&rsquo;t I find news articles?</summary><p>News sites are not on the whitelist because their reliability varies. Use news to find leads, then confirm in a primary source here.</p></details>
+<details><summary>Is a government source always reliable?</summary><p>It is reliable for what that government says. It is not neutral on disputed topics, so pair it with UN or NGO sources.</p></details>
+<details><summary>Can I suggest a source to add?</summary><p>Yes. Use the <a href="#contact">contact page</a> and choose &ldquo;Suggest a source&rdquo;.</p></details>
+</div></main><main class="page" id="v-toolkit" hidden><h1>MUN toolkit</h1>
+<p class="lead">Quick references for preparing, writing and speaking in committee.</p>
+<h2>Write a position paper</h2>
+<ol class="steps">
+<li><b>Know your country</b>Find its official stance in its foreign ministry and UN mission pages. Use the country filter on the search page.</li>
+<li><b>Define the topic</b>Explain the issue in two or three sentences, using UN data and reports.</li>
+<li><b>Show past action</b>List treaties, resolutions and statements your country has supported, each with a source.</li>
+<li><b>Propose solutions</b>Say what your country wants the committee to do, and which other states might agree.</li>
+<li><b>Cite everything</b>Save your sources on the search page, then copy the bibliography in APA or MLA.</li>
+</ol>
+<h2>Research checklist</h2>
+<ul class="checks"><li>Did the fact come from a UN, government, intergovernmental or NGO source?</li><li>Is it recent enough, and is the date written down?</li><li>Does a government source describe a position, rather than a neutral fact?</li><li>Can a second source confirm the main claim?</li><li>Is each source cited in the format your conference asks for?</li></ul>
+<h2>Common MUN terms</h2>
+<table class="glossary"><tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Background guide</td><td>The chair’s briefing on the topic. Start here.</td></tr>
+<tr><td>Delegation</td><td>The country or body you represent.</td></tr>
+<tr><td>Bloc</td><td>A group of countries with shared interests that vote together.</td></tr>
+<tr><td>Motion</td><td>A formal request to the chair, such as opening a caucus.</td></tr>
+<tr><td>Moderated caucus</td><td>Short, timed speeches on a narrower sub-topic.</td></tr>
+<tr><td>Unmoderated caucus</td><td>Free time to talk with other delegates and draft.</td></tr>
+<tr><td>Point of order</td><td>A question about whether rules are being followed.</td></tr>
+<tr><td>Point of information</td><td>A question put to a speaker.</td></tr>
+<tr><td>Yield</td><td>Give your remaining speaking time to another delegate or the chair.</td></tr>
+<tr><td>Working paper</td><td>An early draft of ideas before it becomes a resolution.</td></tr>
+<tr><td>Draft resolution</td><td>The formal text the committee votes on.</td></tr>
+<tr><td>Preambulatory clause</td><td>Opens a resolution with background and reasons.</td></tr>
+<tr><td>Operative clause</td><td>States the actions the resolution calls for.</td></tr>
+<tr><td>Sponsor and signatory</td><td>Sponsors write the resolution. Signatories only want it debated.</td></tr></table>
+<p style="margin-top:24px"><a href="#home" style="color:var(--blue);font-weight:600">Start researching</a></p></main><main class="page" id="v-about" hidden><h1>Research you can put in a position paper</h1>
+<p class="lead">Delegate started with a simple problem: MUN prep time disappears into checking whether a website can be trusted.</p>
+<h2>Our mission</h2>
+<p>We make it fast to find credible, citable material, so delegates spend their time on strategy and debate instead of source hunting.</p>
+<h2>Who it is for</h2>
+<p>Delegates, chairs and advisors at any level, from a first conference to an international one.</p>
+<h2>What we believe</h2>
+<div class="team">
+<div class="person"><b>Verified first</b><span>If a site is not on the whitelist, it does not appear.</span></div>
+<div class="person"><b>Honest labels</b><span>We show what kind of source it is, including when it speaks for a government.</span></div>
+<div class="person"><b>Free to use</b><span>No account, no ads and no tracking of what you research.</span></div>
+</div></main><main class="page" id="v-organisation" hidden><h1>Our organisation</h1>
+<p class="lead">A small student-run team. Replace the details below with your own.</p>
+<h2>The team</h2>
+<div class="team">
+<div class="person"><div class="avatar">YN</div><b>Your Name</b><span>Founder and developer</span></div>
+<div class="person"><div class="avatar">AB</div><b>Team member</b><span>Source research and vetting</span></div>
+<div class="person"><div class="avatar">CD</div><b>Team member</b><span>Design and outreach</span></div>
+</div>
+<h2>How we choose sources</h2>
+<p>A site joins the whitelist only if it is an official body (UN agency, government or intergovernmental organisation) or an established NGO with a public record of transparency and independent oversight.</p>
+<h2>Source review</h2>
+<p>We review the list each term, remove dead or changed domains, and add requests from users after checking them against the criteria above.</p>
+<h2>Partners</h2>
+<p>We are looking for MUN societies and schools to help us test and grow the whitelist. <a href="#contact">Get in touch</a>.</p></main><main class="page" id="v-contact" hidden><h1>Contact us</h1>
+<p class="lead">Questions, corrections or a source we should add? Send us a note.</p>
+<form class="cform" id="cf">
+<label>Your name<input name="n" required></label>
+<label>Your email<input name="e" type="email" required></label>
+<label>Topic<select name="t"><option>Suggest a source</option><option>Report a problem</option><option>Partnership or MUN society</option><option>Something else</option></select></label>
+<label>Message<textarea name="m" required></textarea></label>
+<button type="submit">Send message</button>
+</form>
+<p style="margin-top:14px;font-size:.88rem;color:var(--muted)">This opens your email app with the message filled in. Replace <b>hello@example.com</b> with your real address in <code>contact.html</code>.</p>
+<script>
+document.getElementById("cf").addEventListener("submit",function(e){e.preventDefault();var f=e.target;
+location.href="mailto:hello@example.com?subject="+encodeURIComponent("[Delegate] "+f.t.value)+"&body="+encodeURIComponent(f.m.value+"\n\nFrom: "+f.n.value+" ("+f.e.value+")");});
+</script></main><footer>
+<div class="fgrid">
+<div><b>Delegate</b><span style="color:var(--muted);font-size:.88rem">Verified research for<br>Model United Nations.</span></div>
+<div><b>Explore</b><a href="#home">Search</a><a href="#how-it-works">How it works</a><a href="#toolkit">MUN toolkit</a></div>
+<div><b>About</b><a href="#about">About us</a><a href="#organisation">Our organisation</a><a href="#contact">Contact us</a></div>
+<div><b>Good to know</b><span style="color:var(--muted);font-size:.88rem;display:block;max-width:260px">Government sites show official positions, not neutral fact. Cross-check with UN and NGO sources.</span></div>
+</div>
+<p style="margin:24px 0 0">&copy; 2026 Delegate. An independent student resource, not affiliated with the United Nations.</p>
+</footer><!--dialogs-->
+<dialog id="citeDlg"><div class="dlg"><h2>What are APA and MLA?</h2>
+<p>A citation is a short note that tells your reader where a fact came from. Chairs expect them in position papers and speeches because they show your claims are real. APA and MLA are the two most common formats. They hold the same information in a different order.</p>
+<table><tr><th></th><th>APA</th><th>MLA</th></tr>
+<tr><td>Stands for</td><td>American Psychological Association</td><td>Modern Language Association</td></tr>
+<tr><td>Common in</td><td>Politics, international relations, social sciences</td><td>History, literature, humanities</td></tr>
+<tr><td>Starts with</td><td>The organisation and the date</td><td>The title of the page</td></tr>
+<tr><td>Looks like</td><td>World Health Organization. (n.d.). Climate change and health. Retrieved December 8, 2026, from https://www.who.int/…</td><td>“Climate Change and Health.” who.int, https://www.who.int/…. Accessed 8 Dec 2026.</td></tr></table>
+<p><b>Which one should I use?</b> Use the style your conference’s background guide asks for. If it doesn’t say, pick APA and use it for every source.</p>
+<p><b>What does “n.d.” mean?</b> It means “no date”. Delegate can’t always know when a page was published, so check the page and swap n.d. for the year if you can find it.</p><button class="solid" data-close>Got it</button></div></dialog>
+<dialog id="savedDlg"><div class="dlg"><h2>Your saved sources</h2>
+<p>Build a bibliography as you research. Choose a style, then copy the whole list. <button class="linkbtn" data-help>What are APA and MLA?</button></p>
+<p><label>Style <select id="bibFmt"><option value="apa">APA</option><option value="mla">MLA</option></select></label></p>
+<ul class="biblist" id="savedList"></ul>
+<div class="actions"><button id="bibCopy">Copy bibliography</button><button id="bibClear">Clear all</button><button data-close>Close</button></div></div></dialog>
+<!--/dialogs--><div class="toast" id="toast" role="status"></div><script>/* Paste your Google Programmable Search Engine ID between the quotes to turn on live search.
+   Leave it empty to use only the built-in curated list. See sites-to-add.txt for setup. */
+const CSE_ID = "";
+/* Delegate's hand-checked index. Add a row to add a page.
+   Format: [title, url, description, keywords]
+   The site type (UN / Government / ...) is worked out from the domain. */
+const SOURCE_INDEX = [
+// United Nations
+["Charter of the United Nations","https://www.un.org/en/about-us/un-charter","The founding treaty of the UN: purposes, principles, organs and Chapter VII powers.","charter treaty founding sovereignty force self-defence"],
+["Universal Declaration of Human Rights","https://www.un.org/en/about-us/universal-declaration-of-human-rights","The 1948 declaration setting out fundamental human rights to be universally protected.","human rights declaration udhr freedoms equality"],
+["Security Council","https://www.un.org/securitycouncil/","Mandate, members, presidency, resolutions and meeting records of the UN Security Council.","security council resolutions sanctions peace veto p5 conflict"],
+["General Assembly","https://www.un.org/en/ga/","Sessions, resolutions and committees of the UN General Assembly.","general assembly resolutions committees plenary vote"],
+["UN Digital Library","https://digitallibrary.un.org/","Search UN resolutions, voting records, reports and official documents.","resolutions documents voting records reports archive research"],
+["Climate Action","https://www.un.org/en/climatechange","UN science, news and background on climate change, adaptation and finance.","climate change global warming emissions adaptation finance environment"],
+["The Paris Agreement","https://unfccc.int/process-and-meetings/the-paris-agreement","Official page on the 2015 Paris Agreement and its temperature goals.","paris agreement climate treaty ndc emissions unfccc"],
+["Sustainable Development Goals","https://sdgs.un.org/goals","The 17 SDGs with targets and indicators of the 2030 Agenda.","sdg sustainable development goals 2030 poverty hunger education"],
+["UN Peacekeeping","https://peacekeeping.un.org/en","Missions, mandates, principles and fatalities in UN peacekeeping operations.","peacekeeping missions blue helmets mandate conflict"],
+["UN Office for Disarmament Affairs","https://disarmament.unoda.org/","Treaties and data on nuclear, chemical, biological and conventional weapons.","disarmament weapons arms control nuclear chemical treaties"],
+["Treaty on the Non-Proliferation of Nuclear Weapons","https://disarmament.unoda.org/wmd/nuclear/npt/","Background and status of the NPT and its review conferences.","npt nuclear non-proliferation treaty weapons nuclear"],
+["International Court of Justice","https://www.icj-cij.org/","Judgments, advisory opinions and pending cases of the UN's principal judicial organ.","icj court justice international law judgments disputes"],
+["Human Rights Council","https://www.ohchr.org/en/hrbodies/hrc/home","Sessions, resolutions and special procedures of the Human Rights Council.","human rights council resolutions upr special rapporteur"],
+["Core human rights treaties","https://www.ohchr.org/en/core-international-human-rights-instruments-and-their-monitoring-bodies","The nine core treaties and the committees that monitor them.","human rights treaties conventions cedaw cat crc icescr iccpr"],
+["Refugee Convention (1951)","https://www.unhcr.org/about-unhcr/who-we-are/1951-refugee-convention","What the 1951 Convention and 1967 Protocol say about refugee protection.","refugee convention asylum non-refoulement displacement migration"],
+["Refugee statistics","https://www.unhcr.org/refugee-statistics","UNHCR data on forcibly displaced people, by country and trend.","refugee statistics displacement data asylum numbers"],
+["Convention on the Rights of the Child","https://www.unicef.org/child-rights-convention","Explains the rights in the CRC and what they mean for children.","child rights convention children crc education protection"],
+["Universal health coverage","https://www.who.int/health-topics/universal-health-coverage","WHO overview of UHC, financing and access to essential health services.","health universal coverage uhc healthcare access financing"],
+["Climate change and health","https://www.who.int/health-topics/climate-change","How climate change affects health, and WHO's recommended action.","climate health heat disease air pollution"],
+["WHO fact sheets","https://www.who.int/news-room/fact-sheets","Short, sourced fact sheets on hundreds of health topics.","health facts statistics disease epidemic pandemic"],
+["Human Development Reports","https://hdr.undp.org/","UNDP's human development index and data for every country.","hdi human development index inequality poverty data undp"],
+["UN Environment Programme","https://www.unep.org/","Reports and campaigns on biodiversity, pollution, plastic and climate.","environment biodiversity pollution plastic ocean unep"],
+["IPCC Sixth Assessment Report","https://www.ipcc.ch/assessment-report/ar6/","Scientific assessment of climate change, impacts and mitigation.","ipcc climate science assessment report warming mitigation"],
+["State of Food Security and Nutrition","https://www.fao.org/publications/sofi","FAO's flagship annual report on global hunger and malnutrition.","hunger food security nutrition famine agriculture fao"],
+["UN Women","https://www.unwomen.org/en","Work and data on gender equality, women's rights and leadership.","women gender equality cedaw violence empowerment"],
+["UN Office on Drugs and Crime","https://www.unodc.org/","Reports on drugs, organised crime, corruption and terrorism.","drugs crime corruption trafficking terrorism unodc"],
+["World Bank Open Data","https://data.worldbank.org/","Free economic and development indicators for every country.","economy gdp poverty data development statistics world bank"],
+["International Labour Organization","https://www.ilo.org/","Labour standards, child labour, employment data and conventions.","labour labor workers child labour employment ilo rights"],
+// Intergovernmental
+["European Union","https://european-union.europa.eu/","Official portal on EU institutions, policies and law.","european union eu policy law institutions"],
+["European External Action Service","https://www.eeas.europa.eu/","The EU's diplomatic service and foreign-policy positions.","eu foreign policy diplomacy sanctions positions"],
+["NATO","https://www.nato.int/","Official NATO texts, summit declarations and defence policy.","nato defence alliance security summit article 5"],
+["ASEAN","https://asean.org/","Declarations, documents and cooperation of Southeast Asian nations.","asean southeast asia regional cooperation declaration"],
+["African Union","https://au.int/","Treaties, decisions and Agenda 2063 of the African Union.","african union africa agenda 2063 treaties decisions"],
+["OECD","https://www.oecd.org/","Economic data and policy analysis from the OECD.","oecd economy policy trade tax data development"],
+["Organization of American States","https://www.oas.org/","Hemispheric democracy, human rights and security documents.","oas americas democracy human rights hemisphere"],
+["International Criminal Court","https://www.icc-cpi.int/","Cases, the Rome Statute and situations before the ICC.","icc rome statute war crimes genocide justice court"],
+["OSCE","https://www.osce.org/","Security, arms control and election observation in Europe and beyond.","osce security europe election observation arms control"],
+["Council of Europe","https://www.coe.int/","European Convention on Human Rights and the Court's work.","council of europe human rights convention echr court"],
+// Governments
+["US Department of State","https://www.state.gov/","Official US foreign policy statements and country reports.","united states usa us foreign policy statements diplomacy"],
+["US Mission to the United Nations","https://usun.usmission.gov/","US statements and votes at the UN.","united states usa un statements security council vote"],
+["UK Foreign, Commonwealth & Development Office","https://www.gov.uk/government/organisations/foreign-commonwealth-development-office","UK foreign policy, travel advice and aid.","united kingdom uk britain foreign policy aid diplomacy"],
+["India, Ministry of External Affairs","https://www.mea.gov.in/","Statements, briefings and bilateral documents of India.","india foreign policy statements diplomacy"],
+["Malaysia, Ministry of Foreign Affairs","https://www.kln.gov.my/","Malaysia's foreign policy, statements and treaties.","malaysia foreign policy statements asean diplomacy"],
+["Japan, Ministry of Foreign Affairs","https://www.mofa.go.jp/","Japan's foreign policy, aid and statements at the UN.","japan foreign policy aid statements diplomacy"],
+["China, Ministry of Foreign Affairs","https://www.mfa.gov.cn/eng/","Chinese foreign ministry statements and policy papers.","china foreign policy statements diplomacy"],
+["Russia, Ministry of Foreign Affairs","https://mid.ru/en/","Statements and positions of the Russian foreign ministry.","russia foreign policy statements diplomacy"],
+["France, Diplomatie","https://www.diplomatie.gouv.fr/en/","French foreign policy, UN positions and country information.","france french foreign policy diplomacy statements"],
+["Germany, Federal Foreign Office","https://www.auswaertiges-amt.de/en","German foreign policy and positions.","germany german foreign policy diplomacy statements"],
+["Brazil, Ministry of Foreign Affairs","https://www.gov.br/mre/en","Brazil's foreign policy and international positions.","brazil brazilian foreign policy diplomacy statements"],
+["Australia, DFAT","https://www.dfat.gov.au/","Australian foreign affairs, trade and aid.","australia foreign policy trade aid diplomacy"],
+["Canada, Global Affairs","https://www.international.gc.ca/","Canadian foreign policy, trade and development.","canada canadian foreign policy trade development"],
+["South Africa, DIRCO","https://www.dirco.gov.za/","South Africa's international relations and positions.","south africa foreign policy diplomacy statements"],
+["Indonesia, Ministry of Foreign Affairs","https://kemlu.go.id/","Indonesia's foreign policy and statements.","indonesia foreign policy asean statements diplomacy"],
+// NGOs
+["Geneva Conventions and Commentaries","https://www.icrc.org/en/law-and-policy/geneva-conventions-and-their-commentaries","ICRC explanation of the four Geneva Conventions and Protocols.","geneva conventions humanitarian law war civilians icrc ihl"],
+["ICRC IHL Databases","https://ihl-databases.icrc.org/","Treaties and customary international humanitarian law, searchable.","ihl humanitarian law treaties customary law databases war"],
+["IFRC","https://www.ifrc.org/","Disaster response and climate resilience from the Red Cross network.","red cross red crescent disaster relief climate resilience"],
+["Amnesty International","https://www.amnesty.org/en/what-we-do/","Research and campaigns on human rights abuses worldwide.","amnesty human rights abuses torture freedom research"],
+["Human Rights Watch: World Report","https://www.hrw.org/world-report","Annual review of human rights conditions in about 100 countries.","human rights watch world report countries abuses"],
+["Médecins Sans Frontières","https://www.msf.org/","Medical humanitarian reports from conflict and crisis zones.","msf doctors without borders medical humanitarian conflict health"],
+["CrisisWatch","https://www.crisisgroup.org/crisiswatch","Monthly conflict tracker from the International Crisis Group.","conflict tracker crisis war peace monitoring crisis group"],
+["Corruption Perceptions Index","https://www.transparency.org/en/cpi","Annual ranking of public-sector corruption by country.","corruption transparency index governance ranking"],
+["Oxfam","https://www.oxfam.org/en","Research on inequality, poverty and humanitarian response.","oxfam inequality poverty humanitarian wealth"],
+["Save the Children","https://www.savethechildren.org/","Child welfare, education and emergencies data.","children education emergencies child welfare"],
+["WWF","https://www.wwf.org/","Science and campaigns on wildlife, forests and oceans.","wildlife conservation biodiversity forests oceans nature"],
+// More United Nations
+["UN Framework Convention on Climate Change","https://unfccc.int/","Home of the UN climate treaty process, COP decisions and national reports.","climate unfccc cop treaty negotiations emissions"],
+["Conference of the Parties (COP)","https://unfccc.int/process/bodies/supreme-bodies/conference-of-the-parties-cop","How COP climate summits work and the decisions they take.","cop climate summit negotiations conference parties"],
+["Kyoto Protocol","https://unfccc.int/kyoto_protocol","The first binding emissions targets for developed countries.","kyoto protocol climate emissions targets treaty"],
+["Nationally Determined Contributions","https://unfccc.int/process-and-meetings/the-paris-agreement/nationally-determined-contributions-ndcs","Each country's climate pledges under the Paris Agreement.","ndc nationally determined contributions climate pledges paris"],
+["Green Climate Fund","https://www.greenclimate.fund/","The largest UN climate fund, supporting developing countries.","climate finance fund green adaptation developing loss damage"],
+["UNEP: Climate action","https://www.unep.org/topics/climate-action","UNEP work on emissions, adaptation and clean energy.","climate emissions energy adaptation mitigation unep"],
+["World Meteorological Organization","https://wmo.int/","Global weather, climate and water data and reports.","weather climate temperature wmo data extreme"],
+["International Renewable Energy Agency","https://www.irena.org/","Data and policy on renewable energy worldwide.","renewable energy solar wind transition irena climate"],
+["IPCC","https://www.ipcc.ch/","The UN body assessing the science of climate change.","ipcc climate science panel assessment reports"],
+["Climate change: Global Issues","https://www.un.org/en/global-issues/climate-change","UN overview of the causes, effects and solutions of climate change.","climate change causes effects solutions global warming"],
+["UN Office for Disaster Risk Reduction","https://www.undrr.org/","Data and guidance on reducing disaster risk.","disaster risk reduction natural hazards resilience undrr"],
+["Sendai Framework","https://www.undrr.org/implementing-sendai-framework/what-sendai-framework","The 2015-2030 global plan to reduce disaster losses.","sendai framework disaster risk resilience"],
+["Convention on Biological Diversity","https://www.cbd.int/","The treaty on conserving biodiversity and sharing its benefits.","biodiversity nature species conservation cbd treaty"],
+["Kunming-Montreal Global Biodiversity Framework","https://www.cbd.int/gbf","Global targets to halt biodiversity loss by 2030.","biodiversity framework targets 30x30 nature"],
+["UN Convention to Combat Desertification","https://www.unccd.int/","Land degradation, drought and desertification.","desertification drought land degradation soil unccd"],
+["Water: Global Issues","https://www.un.org/en/global-issues/water","Water scarcity, sanitation and the UN's response.","water scarcity sanitation drought access"],
+["Food: Global Issues","https://www.un.org/en/global-issues/food","Global hunger and food systems.","food hunger agriculture famine security"],
+["Migration: Global Issues","https://www.un.org/en/global-issues/migration","UN overview of international migration and migrants' rights.","migration migrants rights displacement"],
+["Children: Global Issues","https://www.un.org/en/global-issues/children","UN work on child protection, education and health.","children child protection education rights"],
+["Terrorism: Global Issues","https://www.un.org/en/global-issues/terrorism","How the UN counters terrorism.","terrorism counter-terrorism extremism security"],
+["UN Counter-Terrorism Office","https://www.un.org/counterterrorism/","Strategy, resolutions and programmes against terrorism.","counter-terrorism terrorism strategy resolutions extremism"],
+["Security Council resolutions","https://www.un.org/securitycouncil/content/resolutions","Index of all Security Council resolutions by year.","security council resolutions documents sanctions"],
+["Security Council sanctions","https://main.un.org/securitycouncil/en/sanctions/information","Sanctions regimes and committees established by the Council.","sanctions committees embargo security council"],
+["Responsibility to Protect","https://www.un.org/en/genocideprevention/about-responsibility-to-protect.shtml","The principle on preventing genocide and mass atrocity crimes.","r2p responsibility to protect genocide atrocity intervention sovereignty"],
+["Genocide Prevention","https://www.un.org/en/genocideprevention/","The UN's work to prevent genocide and atrocity crimes.","genocide prevention atrocity war crimes"],
+["Indigenous Peoples","https://www.un.org/development/desa/indigenouspeoples/","Rights and declarations on indigenous peoples.","indigenous peoples rights declaration land"],
+["UN Department of Economic and Social Affairs","https://www.un.org/development/desa/en/","Data and reports on development, population and the economy.","economic social development population data desa"],
+["Global Compact on Refugees","https://www.unhcr.org/about-unhcr/who-we-are/global-compact-refugees","The 2018 framework for sharing responsibility for refugees.","refugees global compact responsibility sharing"],
+["Global Compact for Migration","https://www.iom.int/global-compact-migration","The first UN agreement on international migration.","migration global compact safe orderly regular"],
+["International Organization for Migration","https://www.iom.int/","Data, programmes and reports on migration.","migration migrants iom displacement trafficking"],
+["UN Office for the Coordination of Humanitarian Affairs","https://www.unocha.org/","Humanitarian appeals, funding and crisis updates.","humanitarian aid ocha crisis appeal funding emergency"],
+["ReliefWeb","https://reliefweb.int/","Humanitarian reports and maps from agencies worldwide.","humanitarian reports crises disasters conflict maps"],
+["UNRWA","https://www.unrwa.org/","UN agency for Palestine refugees: situation reports and data.","unrwa palestine refugees gaza humanitarian"],
+["UN-Habitat","https://unhabitat.org/","Cities, housing and urbanisation.","cities housing urban slums habitat"],
+["UNCTAD","https://unctad.org/","Trade, investment and development reports.","trade investment development unctad economy"],
+["UNFPA","https://www.unfpa.org/","Reproductive health, population and gender data.","population reproductive health maternal gender unfpa"],
+["UNAIDS","https://www.unaids.org/en","Global data and policy on HIV and AIDS.","hiv aids epidemic health unaids"],
+["World Food Programme","https://www.wfp.org/","Food assistance, emergencies and hunger data.","hunger food emergencies famine wfp aid"],
+["Hunger Map","https://hungermap.wfp.org/","Live global hunger and food-insecurity data.","hunger map food insecurity data"],
+["UNICEF: Child protection","https://www.unicef.org/protection","Violence, exploitation, trafficking and children in conflict.","child protection violence exploitation trafficking soldiers"],
+["UNICEF: Education","https://www.unicef.org/education","Access to education, learning crisis and out-of-school children.","education schools learning children access"],
+["UNESCO: Education","https://www.unesco.org/en/education","Global education data, goals and policy.","education unesco literacy schools sdg4"],
+["UNESCO: Ethics of artificial intelligence","https://www.unesco.org/en/artificial-intelligence/recommendation-ethics","The first global standard on AI ethics.","artificial intelligence ai ethics technology regulation"],
+["World Heritage Centre","https://whc.unesco.org/","World Heritage sites and their protection.","heritage culture sites protection unesco monuments"],
+["Pandemics and antimicrobial resistance","https://www.who.int/health-topics/antimicrobial-resistance","WHO on drug-resistant infections and global response.","antimicrobial resistance drugs infection health"],
+["Vaccines and immunization","https://www.who.int/health-topics/vaccines-and-immunization","WHO guidance and data on vaccines.","vaccines immunization health disease coverage"],
+["Mental health","https://www.who.int/health-topics/mental-health","WHO overview of mental health and global burden.","mental health depression suicide wellbeing"],
+["CEDAW Committee","https://www.ohchr.org/en/treaty-bodies/cedaw","Monitoring of the convention on discrimination against women.","cedaw women discrimination gender treaty committee"],
+["Human trafficking","https://www.unodc.org/unodc/en/human-trafficking/index.html","UNODC on trafficking in persons, laws and data.","human trafficking smuggling exploitation slavery"],
+["International Atomic Energy Agency","https://www.iaea.org/","Nuclear safety, safeguards and inspections.","nuclear iaea safeguards inspections energy safety"],
+["Comprehensive Nuclear-Test-Ban Treaty Organization","https://www.ctbto.org/","Monitoring and the treaty banning nuclear tests.","nuclear test ban ctbt weapons monitoring"],
+["Organisation for the Prohibition of Chemical Weapons","https://www.opcw.org/","Implements the Chemical Weapons Convention.","chemical weapons opcw convention syria disarmament"],
+["Chemical Weapons Convention","https://www.opcw.org/chemical-weapons-convention","Text and status of the treaty banning chemical weapons.","chemical weapons convention treaty ban"],
+["Biological Weapons Convention","https://disarmament.unoda.org/biological-weapons/","Treaty and meetings on banning biological weapons.","biological weapons convention bwc treaty ban"],
+["Conventional arms","https://disarmament.unoda.org/convarms/","Small arms, arms trade and conventional weapons work.","conventional arms small arms trade weapons landmines"],
+["UN Office for Outer Space Affairs","https://www.unoosa.org/","Space law, treaties and the peaceful use of space.","outer space treaty satellites law space debris"],
+["UNIDIR","https://unidir.org/","Research on security, cyber, AI and disarmament.","cyber security ai disarmament research weapons"],
+["International Telecommunication Union","https://www.itu.int/","Global standards and data on telecom and cyber.","cyber telecom internet digital technology itu"],
+["World Trade Organization","https://www.wto.org/","Trade agreements, disputes and statistics.","trade wto tariffs disputes agreements economy"],
+["International Monetary Fund","https://www.imf.org/","Economic outlook, debt and country reports.","imf economy debt finance outlook"],
+["World Bank","https://www.worldbank.org/","Development projects, poverty and country data.","world bank poverty development projects loans"],
+// More intergovernmental and government
+["EU climate action","https://climate.ec.europa.eu/","EU climate law, green deal and emissions policy.","european union climate green deal emissions eu"],
+["EU AI Act","https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai","The EU's regulatory framework for artificial intelligence.","artificial intelligence ai regulation eu law technology"],
+["EU migration and asylum","https://home-affairs.ec.europa.eu/policies/migration-and-asylum_en","EU policy on migration, asylum and borders.","eu migration asylum borders refugees policy"],
+["US EPA: Climate change","https://www.epa.gov/climatechange","US government data on climate change and emissions.","united states usa climate emissions epa data"],
+["NASA Climate","https://climate.nasa.gov/","NASA's evidence on global temperature and sea level.","climate nasa evidence temperature sea level science"],
+["Congress.gov","https://www.congress.gov/","US legislation, bills and congressional records.","united states congress law bills legislation usa"],
+// More NGOs
+["SIPRI Databases","https://www.sipri.org/databases","Independent data on military spending, arms transfers and nuclear forces.","military spending arms transfers nuclear weapons sipri data"],
+["Greenpeace International","https://www.greenpeace.org/international/","Investigations and campaigns on climate and the environment.","greenpeace climate environment campaign pollution"],
+["ICRC: What we do","https://www.icrc.org/en/what-we-do","Protection and aid in war and armed conflict.","icrc war conflict protection detention aid"],
+// UN system, treaties and bodies
+["UN Secretary-General","https://www.un.org/sg/en","Statements, reports and speeches of the UN Secretary-General.","secretary-general guterres statements speeches reports leadership"],
+["Economic and Social Council (ECOSOC)","https://ecosoc.un.org/en","Work of ECOSOC on development, with its commissions and forums.","ecosoc economic social council development commissions"],
+["Peacebuilding Commission","https://www.un.org/peacebuilding/","Supports countries recovering from conflict.","peacebuilding post-conflict recovery commission peace"],
+["Department of Political and Peacebuilding Affairs","https://dppa.un.org/en","Mediation, prevention and political missions.","mediation prevention political missions diplomacy peace conflict"],
+["Children and Armed Conflict","https://childrenandarmedconflict.un.org/","Grave violations against children in war, with annual reports.","children armed conflict child soldiers violations war"],
+["Women, Peace and Security","https://www.unwomen.org/en/what-we-do/peace-and-security","UN Women on resolution 1325 and women in peace processes.","women peace security 1325 conflict gender mediation"],
+["Youth Envoy","https://www.un.org/youthenvoy/","UN youth participation, rights and programmes.","youth young people participation envoy"],
+["UN Treaty Collection","https://treaties.un.org/","Official text and status of multilateral treaties.","treaties status ratification signatories conventions law"],
+["Vienna Convention on the Law of Treaties","https://legal.un.org/ilc/texts/instruments/english/conventions/1_1_1969.pdf","Full text of the 1969 treaty on how treaties work.","vienna convention law of treaties legal international law text"],
+["Vienna Convention on Diplomatic Relations","https://legal.un.org/ilc/texts/instruments/english/conventions/9_1_1961.pdf","Full text of the 1961 convention on diplomatic immunity.","vienna convention diplomatic relations immunity embassy law text"],
+["Statute of the ICJ","https://www.icj-cij.org/statute","The rules on how the International Court of Justice works.","icj statute court jurisdiction law"],
+["UN Convention on the Law of the Sea","https://www.un.org/depts/los/convention_agreements/texts/unclos/closindx.htm","Text of UNCLOS: maritime zones, seabed and navigation.","unclos law of the sea ocean maritime territorial waters"],
+["International Tribunal for the Law of the Sea","https://www.itlos.org/","Cases and judgments on maritime disputes.","itlos sea maritime tribunal disputes ocean"],
+["International Seabed Authority","https://www.isa.org.jm/","Regulates deep seabed mining.","seabed mining deep sea minerals ocean"],
+["International Maritime Organization","https://www.imo.org/","Shipping safety, piracy and emissions rules.","shipping maritime piracy safety emissions imo"],
+["International Civil Aviation Organization","https://www.icao.int/","Aviation safety, security and standards.","aviation aircraft airspace safety security icao"],
+["Convention on the Rights of Persons with Disabilities","https://www.un.org/development/desa/disabilities/convention-on-the-rights-of-persons-with-disabilities.html","The CRPD and its protocol.","disability disabilities crpd rights inclusion"],
+["UN Convention against Corruption","https://www.unodc.org/unodc/en/corruption/uncac.html","The only global anti-corruption treaty.","corruption uncac treaty transparency bribery"],
+["Cybercrime","https://www.unodc.org/unodc/en/cybercrime/index.html","UNODC work and research on cybercrime.","cybercrime cyber crime internet hacking law"],
+["Child labour","https://www.ilo.org/topics-and-sectors/child-labour","ILO data and standards on child labour.","child labour labor children work exploitation"],
+["LGBTI rights","https://www.ohchr.org/en/sexual-orientation-and-gender-identity","OHCHR on sexual orientation and gender identity.","lgbt lgbti sexual orientation gender identity discrimination rights"],
+["Food and Agriculture Organization","https://www.fao.org/","Data and policy on food, farming, fisheries and forests.","food agriculture fisheries forests hunger fao"],
+["IFAD","https://www.ifad.org/","Fund for rural poverty and small farmers.","rural poverty farmers agriculture ifad development"],
+["UNIDO","https://www.unido.org/","Industrial development and sustainable industry.","industry industrial development manufacturing unido"],
+["UN University","https://unu.edu/","Research on global policy challenges.","research university policy think tank global"],
+["UN Tourism","https://www.unwto.org/","Data and guidance on sustainable tourism.","tourism travel sustainable economy"],
+["UN ESCAP","https://www.unescap.org/","UN regional commission for Asia and the Pacific.","asia pacific regional development escap"],
+["UN Economic Commission for Africa","https://www.uneca.org/","Development data and policy for Africa.","africa development economy regional eca"],
+["UN ECLAC","https://www.cepal.org/en","Economic and social data for Latin America and the Caribbean.","latin america caribbean economy regional eclac cepal"],
+["UN ESCWA","https://www.unescwa.org/","UN regional commission for Western Asia.","arab middle east western asia regional escwa"],
+["UN Economic Commission for Europe","https://unece.org/","Regulations and cooperation across Europe and North America.","europe regional trade transport environment unece"],
+// Regional organisations
+["G20","https://g20.org/","Official site of the group of major economies.","g20 economy finance leaders summit"],
+["OPEC","https://www.opec.org/","Oil production, markets and member data.","oil opec energy petroleum markets"],
+["International Energy Agency","https://www.iea.org/","Energy data, forecasts and net-zero analysis.","energy oil gas electricity net zero iea data"],
+["The Commonwealth","https://thecommonwealth.org/","Member countries, charter and programmes.","commonwealth charter members small states"],
+["CARICOM","https://caricom.org/","Caribbean Community policy and documents.","caribbean caricom regional integration"],
+["Mercosur","https://www.mercosur.int/en/","South American trade bloc documents.","mercosur south america trade bloc"],
+["Organisation of Islamic Cooperation","https://www.oic-oci.org/","Resolutions and statements of the OIC.","oic islamic cooperation muslim states resolutions"],
+["ECOWAS","https://www.ecowas.int/","West African regional bloc and peace operations.","ecowas west africa regional peace integration"],
+["SADC","https://www.sadc.int/","Southern African Development Community.","sadc southern africa regional development"],
+["East African Community","https://www.eac.int/","East African regional integration.","east africa eac regional integration trade"],
+["IGAD","https://igad.int/","Horn of Africa regional organisation.","igad horn of africa peace drought regional"],
+["COMESA","https://www.comesa.int/","Eastern and Southern African trade bloc.","comesa trade africa regional"],
+["APEC","https://www.apec.org/","Asia-Pacific economic cooperation.","apec asia pacific trade economy"],
+["Asian Development Bank","https://www.adb.org/","Development finance and data for Asia.","asia development bank finance poverty adb"],
+["African Development Bank","https://www.afdb.org/en","Development finance and data for Africa.","africa development bank finance afdb"],
+["Inter-American Development Bank","https://www.iadb.org/en","Development finance for Latin America.","latin america development bank finance idb"],
+// More governments
+["White House","https://www.whitehouse.gov/","Statements, orders and policy of the US executive.","united states usa president executive orders policy"],
+["Kremlin","http://en.kremlin.ru/","Statements and documents of the Russian presidency.","russia president kremlin statements policy"],
+["Government of Canada","https://www.canada.ca/en.html","Policies and services of the Canadian government.","canada canadian government policy"],
+["UK Government","https://www.gov.uk/","Policy papers and statements of the UK government.","united kingdom uk britain government policy"],
+["Italy, Foreign Ministry","https://www.esteri.it/en/","Italian foreign policy and statements.","italy italian foreign policy diplomacy"],
+["Spain, Foreign Ministry","https://www.exteriores.gob.es/en","Spanish foreign policy and statements.","spain spanish foreign policy diplomacy"],
+["Netherlands, Foreign Affairs","https://www.government.nl/ministries/ministry-of-foreign-affairs","Dutch foreign policy.","netherlands dutch foreign policy diplomacy"],
+["Sweden, Foreign Affairs","https://www.government.se/government-of-sweden/ministry-for-foreign-affairs/","Swedish foreign policy.","sweden swedish foreign policy diplomacy"],
+["Switzerland, FDFA","https://www.eda.admin.ch/eda/en/fdfa.html","Swiss foreign policy and humanitarian work.","switzerland swiss foreign policy neutrality diplomacy"],
+["Mexico, Foreign Ministry","https://www.gob.mx/sre","Mexican foreign policy.","mexico mexican foreign policy diplomacy"],
+["Argentina, Foreign Ministry","https://www.cancilleria.gob.ar/en","Argentine foreign policy.","argentina argentine foreign policy diplomacy"],
+["Egypt, Foreign Ministry","https://www.mfa.gov.eg/","Egyptian foreign policy and statements.","egypt egyptian foreign policy diplomacy"],
+["Nigeria, Foreign Affairs","https://foreignaffairs.gov.ng/","Nigerian foreign policy.","nigeria nigerian foreign policy diplomacy"],
+["Kenya, Foreign Affairs","https://www.mfa.go.ke/","Kenyan foreign policy.","kenya kenyan foreign policy diplomacy"],
+["Ethiopia, Foreign Affairs","https://mfa.gov.et/","Ethiopian foreign policy.","ethiopia ethiopian foreign policy diplomacy"],
+["Saudi Arabia, Foreign Ministry","https://www.mofa.gov.sa/en","Saudi foreign policy.","saudi arabia saudi foreign policy diplomacy"],
+["UAE, Foreign Ministry","https://www.mofa.gov.ae/en","UAE foreign policy.","uae emirates foreign policy diplomacy"],
+["Turkey, Foreign Ministry","https://www.mfa.gov.tr/","Turkish foreign policy and statements.","turkey turkish foreign policy diplomacy"],
+["Iran, Foreign Ministry","https://en.mfa.ir/","Iranian foreign policy and statements.","iran iranian foreign policy diplomacy"],
+["Israel, Foreign Ministry","https://www.gov.il/en/departments/ministry_of_foreign_affairs","Israeli foreign policy and statements.","israel israeli foreign policy diplomacy"],
+["Pakistan, Foreign Ministry","https://mofa.gov.pk/","Pakistani foreign policy.","pakistan pakistani foreign policy diplomacy"],
+["Bangladesh, Foreign Ministry","https://mofa.gov.bd/","Bangladeshi foreign policy.","bangladesh bangladeshi foreign policy diplomacy"],
+["Philippines, Foreign Affairs","https://dfa.gov.ph/","Philippine foreign policy.","philippines filipino foreign policy diplomacy"],
+["Singapore, Foreign Ministry","https://www.mfa.gov.sg/","Singapore foreign policy.","singapore foreign policy diplomacy asean"],
+["South Korea, Foreign Ministry","https://www.mofa.go.kr/eng/","South Korean foreign policy.","south korea korean foreign policy diplomacy"],
+["Thailand, Foreign Ministry","https://www.mfa.go.th/en","Thai foreign policy.","thailand thai foreign policy diplomacy asean"],
+["Vietnam, Foreign Ministry","https://www.mofa.gov.vn/en","Vietnamese foreign policy.","vietnam vietnamese foreign policy diplomacy asean"],
+["New Zealand, MFAT","https://www.mfat.govt.nz/en/","New Zealand foreign policy.","new zealand foreign policy diplomacy pacific"],
+["Ukraine, Foreign Ministry","https://mfa.gov.ua/en","Ukrainian foreign policy and statements.","ukraine ukrainian foreign policy diplomacy war"],
+// More NGOs and research
+["International Rescue Committee","https://www.rescue.org/","Humanitarian response, data and the Emergency Watchlist.","rescue irc humanitarian refugees emergency crisis"],
+["CARE International","https://www.care.org/","Poverty, women's empowerment and emergencies.","care poverty women emergency humanitarian"],
+["Refugees International","https://www.refugeesinternational.org/","Advocacy and reports on displacement.","refugees displacement advocacy reports"],
+["Mercy Corps","https://www.mercycorps.org/","Humanitarian aid and resilience.","humanitarian aid resilience poverty mercy corps"],
+["Freedom House: Freedom in the World","https://freedomhouse.org/report/freedom-world","Annual ranking of political rights and civil liberties.","freedom democracy rights ranking liberties political"],
+["Reporters Without Borders","https://rsf.org/en/index","The World Press Freedom Index.","press freedom journalists media censorship"],
+["Committee to Protect Journalists","https://cpj.org/","Data on attacks on journalists.","journalists press freedom killed media"],
+["ARTICLE 19","https://www.article19.org/","Freedom of expression and information.","freedom expression speech information censorship"],
+["Amnesty: Death penalty","https://www.amnesty.org/en/what-we-do/death-penalty/","Amnesty's data on executions worldwide.","death penalty executions capital punishment"],
+["FIDH","https://www.fidh.org/","International federation of human rights leagues.","human rights federation fidh advocacy"],
+["Global Witness","https://www.globalwitness.org/","Investigations into environmental and human rights abuses.","global witness environment defenders corruption investigations"],
+["ICAN","https://www.icanw.org/","Campaign behind the nuclear weapons ban treaty.","ican nuclear ban treaty weapons campaign"],
+["CFR Global Conflict Tracker","https://www.cfr.org/global-conflict-tracker","Interactive guide to active conflicts.","conflict tracker war crisis cfr security"],
+["Chatham House","https://www.chathamhouse.org/","Independent analysis of international affairs.","chatham house analysis international affairs research policy"],
+["World Vision","https://www.wvi.org/","Child-focused relief and development.","world vision children development relief"]
+];
+
+
+
+const TYPES = {
+  un:  {label:"UN",                 cls:"b-un"},
+  gov: {label:"Government",         cls:"b-gov"},
+  igo: {label:"Intergovernmental",  cls:"b-igo"},
+  ngo: {label:"NGO",                cls:"b-ngo"}
+};
+
+/* Whitelist. Add or remove domains freely. */
+const SOURCES = {
+  un:  ["legal.un.org","itlos.org","isa.org.jm","imo.org","icao.int","ifad.org","unido.org","unu.edu","unwto.org","unescap.org","uneca.org","cepal.org","unescwa.org","unece.org","ecosoc.un.org","cbd.int","unccd.int","opcw.org","unoosa.org","iom.int","unocha.org","reliefweb.int","undrr.org","wmo.int","itu.int","unidir.org","irena.org","unfpa.org","unaids.org","ctbto.org","unrwa.org","unhabitat.org","unctad.org","greenclimate.fund","unoda.org","unfccc.int","un.org","ohchr.org","unicef.org","who.int","unhcr.org","undp.org","unep.org","unesco.org","unwomen.org","wfp.org","fao.org","imf.org","worldbank.org","icj-cij.org","unodc.org","ilo.org","wipo.int","iaea.org","ipcc.ch"],
+  igo: ["g20.org","opec.org","iea.org","thecommonwealth.org","caricom.org","mercosur.int","oic-oci.org","ecowas.int","sadc.int","eac.int","igad.int","comesa.int","apec.org","adb.org","afdb.org","iadb.org","europa.eu","nato.int","oecd.org","au.int","asean.org","oas.org","worldtradeorg.org","wto.org","icc-cpi.int","coe.int","osce.org","arableague.org"],
+  ngo: ["rescue.org","care.org","refugeesinternational.org","mercycorps.org","freedomhouse.org","rsf.org","cpj.org","article19.org","fidh.org","globalwitness.org","icanw.org","cfr.org","chathamhouse.org","wvi.org","sipri.org","icrc.org","ifrc.org","amnesty.org","hrw.org","msf.org","oxfam.org","savethechildren.org","crisisgroup.org","transparency.org","greenpeace.org","wwf.org"]
+};
+/* Government domains are matched by pattern */
+const GOV_RE = /(^|\.)(gov|gob|gouv|go|govt|gv)(\.[a-z]{2,3})?$|(^|\.)gov\.[a-z]{2,3}$|(^|\.)go\.[a-z]{2}$|(^|\.)gc\.ca$|(^|\.)bund\.de$|(^|\.)bundesregierung\.de$|(^|\.)gouvernement\.fr$|(^|\.)diplomatie\.gouv\.fr$|(^|\.)mfa\.[a-z.]+$/;
+
+/* Country position search: domain endings of each country's official sites */
+const COUNTRIES = {
+  "United States":["state.gov","usun.usmission.gov","whitehouse.gov"],
+  "United Kingdom":["gov.uk"],
+  "India":["gov.in","mea.gov.in","nic.in"],
+  "China":["gov.cn","fmprc.gov.cn","mfa.gov.cn"],
+  "Russia":["mid.ru","kremlin.ru","government.ru"],
+  "France":["gouv.fr","diplomatie.gouv.fr"],
+  "Germany":["bundesregierung.de","auswaertiges-amt.de"],
+  "Japan":["go.jp","mofa.go.jp"],
+  "Brazil":["gov.br"],
+  "Australia":["gov.au","dfat.gov.au"],
+  "Canada":["gc.ca","canada.ca"],
+  "Malaysia":["gov.my","kln.gov.my"],
+  "Indonesia":["go.id","kemlu.go.id"],
+  "Turkey":["gov.tr","mfa.gov.tr"],
+  "South Africa":["gov.za","dirco.gov.za"],
+  "Argentina":["gob.ar","cancilleria.gob.ar"],
+  "Bangladesh":["gov.bd","mofa.gov.bd"],
+  "Egypt":["gov.eg","mfa.gov.eg"],
+  "Ethiopia":["gov.et","mfa.gov.et"],
+  "Iran":["mfa.ir","president.ir"],
+  "Israel":["gov.il","mfa.gov.il"],
+  "Italy":["governo.it","esteri.it"],
+  "Kenya":["go.ke","mfa.go.ke"],
+  "Mexico":["gob.mx","sre.gob.mx"],
+  "Netherlands":["government.nl","rijksoverheid.nl"],
+  "New Zealand":["govt.nz","mfat.govt.nz"],
+  "Nigeria":["gov.ng","foreignaffairs.gov.ng"],
+  "Pakistan":["gov.pk","mofa.gov.pk"],
+  "Philippines":["gov.ph","dfa.gov.ph"],
+  "Saudi Arabia":["gov.sa","mofa.gov.sa"],
+  "Singapore":["gov.sg","mfa.gov.sg"],
+  "South Korea":["go.kr","mofa.go.kr"],
+  "Spain":["gob.es","exteriores.gob.es"],
+  "Sweden":["government.se","regeringen.se"],
+  "Switzerland":["admin.ch","eda.admin.ch"],
+  "Thailand":["go.th","mfa.go.th"],
+  "Ukraine":["gov.ua","mfa.gov.ua"],
+  "United Arab Emirates":["gov.ae","mofa.gov.ae"],
+  "Vietnam":["gov.vn","mofa.gov.vn"]
+};
+
+const $ = id => document.getElementById(id);
+let activeType = "all";
+let lastQuery = "";
+
+Object.keys(COUNTRIES).sort().forEach(c=>{
+  const o = document.createElement("option"); o.value = c; o.textContent = c; $("country").appendChild(o);
+});
+
+function classify(host){
+  host = host.replace(/^www\./,"");
+  for(const t of ["un","igo","ngo"]){
+    if(SOURCES[t].some(d => host === d || host.endsWith("."+d))) return t;
+  }
+  if(GOV_RE.test(host) || Object.values(COUNTRIES).some(a => a.some(d => host===d || host.endsWith("."+d)))) return "gov";
+  return null; // not verified, will be dropped
+}
+
+function domainsFor(){
+  const country = $("country").value;
+  if(country) return COUNTRIES[country];
+  if(activeType === "gov") return null;               // pattern based, handled by query below
+  if(activeType !== "all") return SOURCES[activeType];
+  return [].concat(SOURCES.un, SOURCES.igo, SOURCES.ngo);
+}
+
+function buildQuery(q){
+  const doms = domainsFor();
+  if(doms) return q + " (" + doms.map(d => "site:"+d).join(" OR ") + ")";
+  // Government filter: common government suffixes
+  return q + " (site:.gov OR site:.gov.uk OR site:.gov.au OR site:.go.jp OR site:.gov.in OR site:.gov.my OR site:.gc.ca OR site:.gouv.fr OR site:.gov.br OR site:.gov.cn OR site:.gov.za OR site:.go.id)";
+}
+
+const STOP = new Set("the a an of and or for to in on is are what how why who with about from by at as it this that".split(" "));
+const norm = w => w.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/ies$/,"y").replace(/s$/,"");
+const toks = str => str.split(/\s+/).map(norm).filter(w => w && !STOP.has(w));
+const has = (arr,w) => arr.some(x => x===w || (w.length>3 && x.startsWith(w)));
+
+const SYN = {refugee:["asylum","displacement","migrant"],migrant:["migration","refugee"],migration:["migrant","displacement"],climate:["warming","emission","environment"],warming:["climate"],nuclear:["atomic","disarmament"],weapon:["arm","disarmament"],war:["conflict","armed"],conflict:["war","peace"],hunger:["famine","food","malnutrition"],famine:["hunger","food"],women:["gender","woman"],gender:["women","equality"],child:["children"],kid:["children"],ai:["artificial","intelligence"],cyber:["internet","digital","hacking"],terrorism:["extremism","terrorist"],trade:["tariff","economy"],poverty:["development","inequality"],health:["disease","medical"],pandemic:["epidemic","vaccine","health"],covid:["pandemic","vaccine"],education:["school","learning"],right:["human","freedom"],democracy:["election","freedom"],election:["democracy","observation"],sea:["ocean","maritime"],ocean:["sea","maritime"],oil:["energy","opec"],energy:["renewable","oil"],corruption:["transparency","bribery"],drug:["narcotic","trafficking"],space:["satellite","outer"],court:["justice","tribunal"],sanction:["embargo"],freedom:["press","expression"]};
+
+function search(q){
+  lastQuery = q;
+  document.body.classList.add("searched");
+  $("notice").innerHTML = "";
+  const t = toks(q), phrase = q.toLowerCase().trim();
+  const ex = [...new Set(t.flatMap(w => SYN[w] || []))].filter(w => !t.includes(w));
+  const items = SOURCE_INDEX.map(([title,url,snippet,tags]) => {
+    const host = new URL(url).hostname;
+    const T = toks(title), G = toks(tags), S = toks(snippet), H = toks(host.replace(/\./g," "));
+    let score = 0, hit = 0;
+    t.forEach(w => { let s = 0; if(has(T,w)) s+=3; if(has(G,w)) s+=2; if(has(S,w)) s+=1; if(has(H,w)) s+=1; if(s) hit++; score += s; });
+    ex.forEach(w => { if(has(T,w)||has(G,w)) score+=.7; else if(has(S,w)) score+=.3; });
+    if(t.length>1 && hit===t.length) score += 3;
+    if(phrase.length>3 && title.toLowerCase().includes(phrase)) score += 4;
+    return {title,url,snippet,tags,host,score};
+  }).filter(i => i.score>0).sort((a,b) => b.score-a.score);
+  if(CSE_ID){ liveSearch(q, items); return; }
+  $("liveWrap").hidden = true;
+  render(items);
+}
+
+function moreHtml(){
+  const doms = domainsFor() || [".gov"];
+  const q = encodeURIComponent(lastQuery+" ("+doms.map(d=>"site:"+d).join(" OR ")+")");
+  return '<div class="more">Not finding it? Search more of the web, limited to trusted sites: '+
+    '<a href="https://duckduckgo.com/?q='+q+'" target="_blank" rel="noopener">DuckDuckGo</a> or '+
+    '<a href="https://www.google.com/search?q='+q+'" target="_blank" rel="noopener">Google</a>. '+
+    'These open in a new tab, so check each result&rsquo;s address yourself.</div>';
+}
+
+function overviewHtml(list){
+  const top = list.slice(0,4); if(!top.length) return "";
+  const counts = {}; list.forEach(i => counts[i.type] = (counts[i.type]||0)+1);
+  const mix = Object.keys(counts).map(k => counts[k]+" "+TYPES[k].label).join(", ");
+  return '<section class="overview"><h2>Overview</h2><p class="ov-sub">Built from the top '+top.length+' of '+list.length+' verified sources ('+esc(mix)+').</p><ul>'+
+    top.map(i => '<li>'+esc(i.snippet)+' <button class="cref" data-n="'+i.n+'" aria-label="Go to source '+i.n+'">'+i.n+'</button></li>').join("")+
+    '</ul><p class="ov-note">This overview is put together from each source’s own description. It is not written by AI. Open the numbered sources for the full text.</p></section>';
+}
+function relatedHtml(list){
+  const qw = lastQuery.toLowerCase().split(/\s+/), c = {};
+  list.slice(0,8).forEach(i => i.tags.split(" ").forEach(w => { if(w.length>4 && !qw.includes(w) && !STOP.has(w)) c[w]=(c[w]||0)+1; }));
+  const r = Object.entries(c).sort((a,b) => b[1]-a[1]).slice(0,6).map(x => x[0]);
+  return r.length ? '<div class="try related"><span>Related searches:</span>'+r.map(w => '<button class="chip" data-q="'+esc(w)+'">'+esc(w)+'</button>').join("")+'</div>' : "";
+}
+
+function render(items){
+  let list = items.map(i => ({...i, type: classify(i.host)})).filter(i => i.type);
+  if(activeType !== "all") list = list.filter(i => i.type === activeType);
+  const country = $("country").value;
+  if(country) list = list.filter(i => COUNTRIES[country].some(d => i.host===d || i.host.endsWith("."+d)));
+  list.forEach((i,n) => i.n = n+1);
+  $("stats").innerHTML = list.length ? list.length+' verified result'+(list.length>1?'s':'')+' <span class="hint">New to citations? <button class="linkbtn" data-help>What are APA and MLA?</button></span>' : "";
+  if(!list.length){
+    $("results").innerHTML = '<div class="empty">No results in our index for this search.<br>Try broader keywords or switch to All sources.</div>'+moreHtml();
+    return;
+  }
+  $("results").innerHTML = overviewHtml(list);
+  list.forEach(i => {
+    const t = TYPES[i.type];
+    const el = document.createElement("article");
+    el.className = "result"; el.id = "r"+i.n;
+    el.innerHTML =
+      '<div class="meta"><span class="num">'+i.n+'</span><span class="badge '+t.cls+'">'+t.label+'</span><span>'+esc(i.host.replace(/^www\./,""))+'</span></div>'+
+      '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3>'+
+      '<p>'+esc(i.snippet)+'</p>'+
+      (i.type==="gov" ? '<div class="note">Official government source. Shows that country’s stated position, not neutral fact.</div>' : '')+
+      '<div class="actions"><button data-f="save">'+(isSaved(i)?"★ Saved":"☆ Save")+'</button>'+
+      '<button data-f="apa" title="APA style: American Psychological Association">Copy APA</button>'+
+      '<button data-f="mla" title="MLA style: Modern Language Association">Copy MLA</button>'+
+      '<button data-f="link">Copy link</button></div>';
+    el.querySelector(".actions").addEventListener("click", e => {
+      const f = e.target.dataset.f; if(!f) return;
+      if(f==="save"){ toggleSave(i); e.target.textContent = isSaved(i) ? "★ Saved" : "☆ Save"; return; }
+      copy(cite(i,f));
+    });
+    $("results").appendChild(el);
+  });
+  $("results").insertAdjacentHTML("beforeend", relatedHtml(list)+moreHtml());
+}
+
+function cite(i,f){
+  const org = i.host.replace(/^www\./,"");
+  const d = new Date();
+  const acc = d.toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});
+  if(f==="link") return i.url;
+  if(f==="apa") return org+". (n.d.). "+i.title+". Retrieved "+acc+", from "+i.url;
+  return '"'+i.title+'." '+org+", "+i.url+". Accessed "+d.getDate()+" "+d.toLocaleDateString("en-GB",{month:"short"})+" "+d.getFullYear()+".";
+}
+
+function copy(text){
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(()=>toast("Copied")).catch(()=>toast("Copy failed. Select the text manually."));
+}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+ /* Saved sources and bibliography */
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem("delegate-saved")||"[]"); } catch(e){}
+const isSaved = i => saved.some(s => s.url===i.url);
+function persist(){ try{ localStorage.setItem("delegate-saved", JSON.stringify(saved)); }catch(e){} $("savedCount").textContent = saved.length; }
+function toggleSave(i){
+  const k = saved.findIndex(s => s.url===i.url);
+  if(k>=0) saved.splice(k,1); else saved.push({title:i.title,url:i.url,host:i.host});
+  persist(); toast(k>=0 ? "Removed from saved" : "Saved to your bibliography");
+}
+function sortedSaved(){ return saved.slice().sort((a,b) => a.host.localeCompare(b.host)); }
+function openSaved(){
+  const f = $("bibFmt").value;
+  $("savedList").innerHTML = saved.length
+    ? sortedSaved().map(s => '<li><span>'+esc(cite(s,f))+'</span> <button data-rm="'+esc(s.url)+'">Remove</button></li>').join("")
+    : '<li class="empty">Nothing saved yet. Press Save on any result to build your bibliography.</li>';
+  if(!$("savedDlg").open) $("savedDlg").showModal();
+}
+persist();
+$("savedBtn").addEventListener("click", openSaved);
+$("bibFmt").addEventListener("change", openSaved);
+$("bibCopy").addEventListener("click", () => saved.length ? copy(sortedSaved().map(s => cite(s,$("bibFmt").value)).join("\n\n")) : toast("Nothing saved yet"));
+$("bibClear").addEventListener("click", () => { saved = []; persist(); openSaved(); });
+$("savedList").addEventListener("click", e => { const u = e.target.dataset.rm; if(u){ saved = saved.filter(s => s.url!==u); persist(); openSaved(); } });
+document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if(e.target===d || e.target.dataset.close!==undefined) d.close(); }));
+
+/* ===== Live search: Google Programmable Search Element, limited to your trusted sites ===== */
+let cseReady = false, cseLoading = false, pendingQ = null, liveTimer = null;
+function loadCse(){
+  cseLoading = true;
+  window.__gcse = { parsetags:"onload", initializationCallback: () => { cseReady = true; if(pendingQ) runLive(pendingQ); } };
+  const s = document.createElement("script"); s.async = true;
+  s.src = "https://cse.google.com/cse.js?cx=" + encodeURIComponent(CSE_ID);
+  s.onerror = () => { $("notice").innerHTML = '<div class="notice">Live search could not load. Check your internet connection and the Search engine ID in settings.js.</div>'; };
+  document.head.appendChild(s);
+}
+function runLive(q, tries){
+  tries = tries || 0;
+  try { const el = google.search.cse.element.getElement("live"); if(el){ el.execute(q); return; } } catch(e){}
+  if(tries < 25) setTimeout(() => runLive(q, tries+1), 200);
+  else $("notice").innerHTML = '<div class="notice">Live search did not start. Check that the Search engine ID in settings.js is correct.</div>';
+}
+function curatedHtml(items){
+  const list = items.filter(i => i.score>=3).map(i => ({...i, type: classify(i.host)})).filter(i => i.type).slice(0,5);
+  if(!list.length) return "";
+  return '<h2 class="sec-title" style="margin-top:28px">Background pages from our curated list</h2>' + list.map(i =>
+    '<article class="result"><div class="meta"><span class="badge '+TYPES[i.type].cls+'">'+TYPES[i.type].label+'</span><span>'+esc(i.host.replace(/^www\./,""))+'</span></div>'+
+    '<h3><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.title)+'</a></h3><p>'+esc(i.snippet)+'</p></article>').join("");
+}
+function liveSearch(q, items){
+  $("liveWrap").hidden = false; $("ovSlot").innerHTML = ""; $("stats").textContent = "Searching trusted sites…";
+  $("notice").innerHTML = '<div class="notice">Live results come from Google, limited to the trusted sites in your search engine. Google shows ads in its free search box, so check the address of each result.</div>';
+  $("results").innerHTML = curatedHtml(items) + moreHtml();
+  pendingQ = q;
+  if(!cseLoading) loadCse(); else if(cseReady) runLive(q);
+}
+function decorateLive(){
+  const country = $("country").value; let n = 0; const vis = [];
+  document.querySelectorAll("#liveWrap .gsc-webResult.gsc-result").forEach(el => {
+    const a = el.querySelector("a.gs-title"); if(!a) return;
+    const url = a.getAttribute("data-ctorig") || a.href; let host = "";
+    try { host = new URL(url).hostname; } catch(e){ return; }
+    const type = classify(host), sn = el.querySelector(".gs-snippet");
+    const item = {title:a.textContent.trim(), url, host, type, snippet: sn ? sn.textContent.replace(/\s+/g," ").trim() : ""};
+    if(!el.dataset.done){
+      el.dataset.done = "1";
+      const t = type ? TYPES[type] : null;
+      const bar = document.createElement("div"); bar.className = "live-meta";
+      bar.innerHTML = '<span class="num"></span>'+(t ? '<span class="badge '+t.cls+'">'+t.label+'</span>' : '')+'<span>'+esc(host.replace(/^www\./,""))+'</span>';
+      el.insertBefore(bar, el.firstChild);
+      const act = document.createElement("div"); act.className = "actions";
+      act.innerHTML = '<button data-f="save">'+(isSaved(item)?"★ Saved":"☆ Save")+'</button><button data-f="apa" title="APA style: American Psychological Association">Copy APA</button><button data-f="mla" title="MLA style: Modern Language Association">Copy MLA</button><button data-f="link">Copy link</button>';
+      act.addEventListener("click", e => {
+        const f = e.target.dataset.f; if(!f) return;
+        if(f==="save"){ toggleSave(item); e.target.textContent = isSaved(item) ? "★ Saved" : "☆ Save"; return; }
+        copy(cite(item,f));
+      });
+      el.appendChild(act);
+    }
+    const ok = type && (activeType==="all" || type===activeType) && (!country || COUNTRIES[country].some(d => host===d || host.endsWith("."+d)));
+    el.style.display = ok ? "" : "none";
+    if(ok){ n++; el.id = "r"+n; const num = el.querySelector(".num"); if(num.textContent !== String(n)) num.textContent = n; vis.push({...item, n}); }
+  });
+  $("stats").innerHTML = vis.length ? vis.length+' verified result'+(vis.length>1?'s':'')+' on this page <span class="hint">New to citations? <button class="linkbtn" data-help>What are APA and MLA?</button></span>' : "";
+  $("ovSlot").innerHTML = overviewHtml(vis);
+}
+const refresh = () => { if(!lastQuery) return; if(CSE_ID) decorateLive(); else search(lastQuery); };
+if(CSE_ID){
+  new MutationObserver(() => { clearTimeout(liveTimer); liveTimer = setTimeout(decorateLive, 200); }).observe($("liveWrap"), {childList:true, subtree:true});
+}
+
+/* Delegated clicks: topic tiles, related searches, help, source numbers */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-q]");
+  if(b){ $("q").value = b.dataset.q; search(b.dataset.q); window.scrollTo(0,0); return; }
+  if(e.target.closest("[data-help]")){ $("citeDlg").showModal(); return; }
+  const c = e.target.closest(".cref");
+  if(c){ const el = $("r"+c.dataset.n); if(el){ el.scrollIntoView({behavior:"smooth",block:"center"}); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"),1400); } }
+});
+document.addEventListener("keydown", e => {
+  if(e.key==="/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){ e.preventDefault(); $("q").focus(); }
+});
+
+$("form").addEventListener("submit", e => { e.preventDefault(); const q=$("q").value.trim(); if(q) search(q); });
+$("filters").addEventListener("click", e => {
+  const b = e.target.closest(".chip[data-type]"); if(!b) return;
+  activeType = b.dataset.type;
+  document.querySelectorAll(".chip[data-type]").forEach(c => c.setAttribute("aria-pressed", c===b));
+  refresh();
+});
+$("country").addEventListener("change", () => { refresh(); });
+</script><script>(function(){var names=['home', 'how-it-works', 'toolkit', 'about', 'organisation', 'contact'];
+function show(){var h=(location.hash||"#home").slice(1);if(names.indexOf(h)<0)h="home";
+names.forEach(function(n){var el=document.getElementById("v-"+n);if(el)el.hidden=(n!==h);});
+document.querySelectorAll(".nav a.l").forEach(function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+window.scrollTo(0,0);}
+window.addEventListener("hashchange",show);show();})();</script></body></html>
